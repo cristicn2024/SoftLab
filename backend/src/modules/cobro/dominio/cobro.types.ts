@@ -1,3 +1,5 @@
+import type { ActorAuditoria } from '../../auditoria/dominio/auditoria.types';
+
 export type PaymentMethod = 'cash' | 'card' | 'transfer';
 
 export interface BillingItem {
@@ -103,6 +105,8 @@ export interface Actor {
   tenantId: number;
   name: string;
   isAdmin: boolean;
+  /** HU 7.4: quién y desde qué sucursal, para la bitácora de auditoría. */
+  audit?: ActorAuditoria;
 }
 
 export interface RegisterPaymentsInput {

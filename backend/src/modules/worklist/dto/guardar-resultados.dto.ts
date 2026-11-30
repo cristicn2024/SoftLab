@@ -8,7 +8,7 @@ import {
 import { CRITICAL_CONTACT_METHODS, CRITICAL_RECIPIENTS, type ResultEntry } from '../dominio/worklist.types';
 
 const MENSAJE_ENTRADA = 'Cada resultado necesita orderItemId, parameterId y value (texto).';
-function esNotificacionValida(valor: unknown): boolean {
+export function esNotificacionValida(valor: unknown): boolean {
   if (valor === undefined) {
     return true;
   }

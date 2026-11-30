@@ -23,3 +23,70 @@ a.outline {
   align-items: center;
   text-decoration: none;
 }
+
+/* Resultados guardados en la captura (HU 7.4 CA3) */
+.rg-seccion h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 8px 0 6px;
+}
+
+.rg-seccion > p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+
+.rg-edicion td {
+  background: #fff;
+}
+
+.rg-edicion .rg-campos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.rg-edicion label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.rg-edicion input,
+.rg-edicion select {
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 0 10px;
+  background: #fbfaf6;
+  outline-color: var(--green);
+}
+
+.rg-edicion .rg-motivo input {
+  min-width: 280px;
+}
+
+.rg-acciones {
+  display: flex;
+  gap: 12px;
+}
+
+.rg-error {
+  color: var(--red);
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.rg-estudio {
+  display: block;
+  margin-top: 2px;
+}
+
+.rg-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}

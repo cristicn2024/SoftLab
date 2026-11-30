@@ -1,3 +1,4 @@
+import type { ActorAuditoria } from '../../auditoria/dominio/auditoria.types';
 import {
   BillingOrderNotFoundError,
   CancelNotAllowedError,
@@ -250,6 +251,10 @@ export function decideCancellation(
   };
 }
 
+function auditorDe(actor: Actor): ActorAuditoria {
+  return actor.audit ?? { usuarioId: null, nombre: actor.name, rol: actor.isAdmin ? 'admin' : null, sucursalId: null };
+}
+
 export class CobroService {
   constructor(private readonly repository: CobroRepository) {}
 
@@ -269,7 +274,7 @@ export class CobroService {
       return decidePayments(order, body, actor);
     }
 
-    await this.repository.registerPayments(actor.tenantId, orderId, decide);
+    await this.repository.registerPayments(actor.tenantId, orderId, decide, auditorDe(actor));
     return this.getBilling(actor.tenantId, orderId, today);
   }
 
@@ -282,7 +287,7 @@ export class CobroService {
       return decideCancellation(payment, order, cleanReason, actor, today);
     }
 
-    const orderId = await this.repository.cancelPayment(actor.tenantId, paymentId, decide);
+    const orderId = await this.repository.cancelPayment(actor.tenantId, paymentId, decide, auditorDe(actor));
     return this.getBilling(actor.tenantId, orderId, today);
   }
 }

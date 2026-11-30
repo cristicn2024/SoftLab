@@ -58,6 +58,19 @@ El servicio usa token generado con `randomBytes(16)` y verifica vía ruta públi
 
 **Recomendado:** escapar por contexto, validar URLs de recursos, reducir HTML activo, aislar Chromium y evaluar política de privacidad del endpoint QR. Ver DEF-02 y DEF-06 en [el informe de defectos](DEFECTOS.md).
 
+## Bitácora de auditoría (HU 7.4)
+
+**Implementado:** cobros, descuentos, cancelaciones de pago, capturas y modificaciones de resultados se registran en `audit_logs` dentro de la misma transacción que el cambio: si la bitácora no se puede escribir, la acción no se guarda. Cada registro guarda usuario, rol, sucursal, hora exacta (milisegundos), estado anterior y nuevo, y un hash SHA-256 encadenado con el registro anterior del mismo tenant (`backend/src/modules/auditoria/`).
+
+Controles contra borrado o alteración:
+
+- La API solo expone lectura (`GET /api/auditoria` y `/integridad`, solo admin); el repositorio de dominio no tiene métodos de escritura ni borrado.
+- Triggers de MySQL (`audit_logs_sin_update`, `audit_logs_sin_delete`) rechazan UPDATE y DELETE aunque vengan de un script o de una conexión directa (`npm run db:proteger-bitacora`).
+- La tabla no tiene relaciones en cascada; borrar un tenant, orden o usuario no borra su historial.
+- `GET /api/auditoria/integridad` recalcula la cadena y detecta registros alterados, faltantes o truncados al final (por ejemplo, con `TRUNCATE`, que no dispara triggers), y avisa si los triggers no están instalados.
+
+**Limitaciones:** la identidad registrada es tan confiable como los encabezados `x-user-*` (ver Autenticación actual); hasta que exista login, un cliente puede declarar otro nombre de usuario. Un usuario de base de datos con privilegios para borrar triggers o reescribir la tabla completa y su cabeza de cadena podría alterar la bitácora sin que la verificación lo note; para ese caso se recomienda exportar periódicamente el último hash (`ultimoHash`) a un medio externo y restringir los privilegios de la cuenta de la aplicación.
+
 ## Errores, logging y controles no observados
 
 El middleware registra método, URL, status, latencia y request ID en stdout (`backend/src/comun/middleware/registro.middleware.ts`). Los filtros normalizan errores de HTTP/dominio, pero el healthcheck público incluye el mensaje raw de Prisma en respuestas de error (`backend/src/health/health.controller.ts`; DEF-14).

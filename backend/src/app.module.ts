@@ -1,4 +1,5 @@
 import { ReferenciasModule } from './modules/referencias/referencias.module';
+import { AuditoriaModule } from './modules/auditoria/auditoria.module';
 import { CatalogoModule } from './modules/catalogo/catalogo.module';
 import { ExternosModule } from './modules/externos/externos.module';
 import { Module } from '@nestjs/common';
@@ -12,7 +13,7 @@ import { WorklistModule } from './modules/worklist/worklist.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
-  imports: [ReferenciasModule, CatalogoModule, ExternosModule, PrismaModule, HealthModule, WorklistModule, CobroModule, PlantillasModule, ReportesModule, OrdenesModule, CorteCajaModule],
+  imports: [ReferenciasModule, AuditoriaModule,CatalogoModule, ExternosModule, PrismaModule, HealthModule, WorklistModule, CobroModule, PlantillasModule, ReportesModule, OrdenesModule, CorteCajaModule],
 })
 export class AppModule {}
 

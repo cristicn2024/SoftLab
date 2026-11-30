@@ -31,6 +31,8 @@ export class SesionPorEncabezadosGuard implements CanActivate {
       rol: rolDesdeEncabezado(leerEncabezado(req.headers['x-user-role'])),
     };
     if (Number.isSafeInteger(usuarioId) && usuarioId > 0) req.user.usuarioId = usuarioId;
+    const sucursalId = Number(leerEncabezado(req.headers['x-branch-id']));
+    if (Number.isSafeInteger(sucursalId) && sucursalId > 0) req.user.sucursalId = sucursalId;
     return true;
   }
 }

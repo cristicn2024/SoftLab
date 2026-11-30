@@ -1,4 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { Order } from '@prisma/client';
+import type { ActorAuditoria, DatosAuditados, EventoAuditoria } from '../../auditoria/dominio/auditoria.types';
+import { registrarAuditoria } from '../../auditoria/infra/registrar-auditoria';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { BillingOrderNotFoundError, PaymentNotFoundError } from '../dominio/cobro.errors';
 import type { CobroRepository } from '../dominio/cobro.repository';
@@ -13,6 +16,67 @@ import type {
   PayableOrder,
   PaymentsPlan,
 } from '../dominio/cobro.types';
+
+function dinero(valor: unknown): string {
+  return Number(valor ?? 0).toFixed(2);
+}
+
+const SIN_ACTOR: ActorAuditoria = { usuarioId: null, nombre: 'Usuario sin nombre', rol: null, sucursalId: null };
+
+function factura(rfc: string | null, name: string | null, zip: string | null, use: string | null): DatosAuditados | null {
+  if (rfc === null) return null;
+  return { rfc, nombre: name, codigoPostal: zip, uso: use };
+}
+
+/** HU 7.4: estado de cobro de la orden antes del cambio. */
+function cobroDe(order: Order): DatosAuditados {
+  return {
+    total: dinero(order.totalAmount),
+    pagado: dinero(order.paidAmount),
+    descuentoPorcentaje: order.discountPercent,
+    motivoDescuento: order.discountReason,
+    autorizoDescuento: order.discountAuthorizedBy,
+    factura: factura(order.invoiceRfc, order.invoiceName, order.invoiceZip, order.invoiceUse),
+  };
+}
+
+function eventoDeCobro(order: Order, plan: PaymentsPlan): EventoAuditoria {
+  const antes = cobroDe(order);
+  const pagos: DatosAuditados[] = [];
+  for (const pago of plan.payments) pagos.push({ metodo: pago.method, monto: pago.amount, referencia: pago.reference });
+  let facturaNueva = antes.factura;
+  if (plan.order.invoice) {
+    facturaNueva = factura(plan.order.invoice.rfc, plan.order.invoice.name, plan.order.invoice.zip, plan.order.invoice.use);
+  }
+  const despues: DatosAuditados = {
+    total: plan.order.totalAmount,
+    pagado: plan.order.paidAmount,
+    descuentoPorcentaje: plan.order.discountPercent,
+    motivoDescuento: plan.order.discountReason,
+    autorizoDescuento: plan.order.discountAuthorizedBy,
+    factura: facturaNueva,
+    pagosRegistrados: pagos,
+  };
+
+  let accion = 'Actualizó datos de cobro';
+  if (plan.payments.length > 0) accion = 'Registró cobro';
+  else if (plan.order.discountPercent !== order.discountPercent) accion = 'Aplicó descuento';
+
+  const partes: string[] = [];
+  for (const log of plan.logs) partes.push(`${log.action}: ${log.detail}`);
+  return {
+    modulo: 'cobro',
+    accion,
+    entidad: 'orden',
+    entidadId: order.id,
+    ordenId: order.id,
+    folio: order.folio,
+    resumen: partes.join(' · ') || accion,
+    antes: { ...antes, pagosRegistrados: [] },
+    despues,
+    sucursalRespaldoId: order.branchId,
+  };
+}
 
 @Injectable()
 export class CobroPrismaRepository implements CobroRepository {
@@ -94,6 +158,7 @@ export class CobroPrismaRepository implements CobroRepository {
     tenantId: number,
     orderId: number,
     decide: (order: PayableOrder) => PaymentsPlan,
+    auditor: ActorAuditoria = SIN_ACTOR,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} AND tenant_id = ${tenantId} FOR UPDATE`;
@@ -159,6 +224,9 @@ export class CobroPrismaRepository implements CobroRepository {
           data: { tenantId, orderId: order.id, userName: plan.userName, action: log.action, detail: log.detail },
         });
       }
+
+      // HU 7.4 CA1: el cobro queda en la bitácora inviolable con usuario, hora, sucursal y qué cambió.
+      await registrarAuditoria(tx, tenantId, auditor, eventoDeCobro(order, plan));
     });
   }
 
@@ -166,6 +234,7 @@ export class CobroPrismaRepository implements CobroRepository {
     tenantId: number,
     paymentId: number,
     decide: (payment: CancellablePayment, order: CancellableOrder) => CancellationPlan,
+    auditor: ActorAuditoria = SIN_ACTOR,
   ): Promise<number> {
     return this.prisma.$transaction(
       async (tx) => {
@@ -205,6 +274,21 @@ export class CobroPrismaRepository implements CobroRepository {
             action: plan.log.action,
             detail: plan.log.detail,
           },
+        });
+
+        // HU 7.4 CA1: la cancelación queda en la bitácora inviolable.
+        const pago = { id: found.id, metodo: found.method, monto: dinero(found.amount) };
+        await registrarAuditoria(tx, tenantId, auditor, {
+          modulo: 'cobro',
+          accion: 'Canceló pago',
+          entidad: 'pago',
+          entidadId: found.id,
+          ordenId: order.id,
+          folio: order.folio,
+          resumen: `${plan.log.action}: ${plan.log.detail}`,
+          antes: { pago: { ...pago, cancelado: false }, pagadoOrden: dinero(order.paidAmount) },
+          despues: { pago: { ...pago, cancelado: true, motivo: plan.reason }, pagadoOrden: plan.newPaidAmount },
+          sucursalRespaldoId: order.branchId,
         });
         return plan.orderId;
       },

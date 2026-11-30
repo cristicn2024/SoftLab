@@ -1,11 +1,14 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
 import type { Sesion } from '../../auth/dominio/sesion';
 import { IdPositivoPipe } from '../../comun/pipes/id-positivo.pipe';
+import { actorDeSesion } from '../auditoria/dominio/auditoria.rules';
 import { GuardarResultadosDto } from './dto/guardar-resultados.dto';
+import { ModificarResultadoDto } from './dto/modificar-resultado.dto';
 import { WorklistService } from './dominio/worklist.service';
 
 const ID_ORDEN_INVALIDO = 'El id de la orden no es válido.';
+const ID_RESULTADO_INVALIDO = 'El id del resultado no es válido.';
 
 @Controller('worklist')
 export class WorklistController {
@@ -37,7 +40,26 @@ export class WorklistController {
       dto.results,
       new Date(),
       sesion.usuarioId ?? null,
+      actorDeSesion(sesion),
     );
     return { saved };
+  }
+
+  // HU 7.4 CA3: corregir un resultado ya guardado; el cambio queda en la bitácora inviolable.
+  @Put('orders/:orderId/results/:resultId')
+  modificar(
+    @UsuarioActual() sesion: Sesion,
+    @Param('orderId', new IdPositivoPipe(ID_ORDEN_INVALIDO)) orderId: number,
+    @Param('resultId', new IdPositivoPipe(ID_RESULTADO_INVALIDO)) resultId: number,
+    @Body() dto: ModificarResultadoDto,
+  ) {
+    return this.servicio.updateResult(
+      sesion.tenantId,
+      orderId,
+      resultId,
+      { value: dto.value, reason: dto.reason, notification: dto.notification },
+      new Date(),
+      actorDeSesion(sesion),
+    );
   }
 }

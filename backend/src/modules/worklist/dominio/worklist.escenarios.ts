@@ -1,5 +1,6 @@
+import type { ActorAuditoria } from '../../auditoria/dominio/auditoria.types';
 import type { WorklistRepository } from './worklist.repository';
-import type { OrderRecord, ParameterRecord, RangeRecord, SaveEntry } from './worklist.types';
+import type { OrderRecord, ParameterRecord, RangeRecord, ResultChange, SaveEntry } from './worklist.types';
 
 export function adultRange(gender: string, low: number, high: number): RangeRecord {
   return {
@@ -58,7 +59,8 @@ export function order(id: number, gender: string, birthDate: Date): OrderRecord 
 }
 
 export class FakeRepository implements WorklistRepository {
-  readonly saves: { tenantId: number; entries: SaveEntry[]; userId: number | null }[] = [];
+  readonly saves: { tenantId: number; entries: SaveEntry[]; userId: number | null; actor?: ActorAuditoria }[] = [];
+  readonly updates: { tenantId: number; orderId: number; change: ResultChange; actor?: ActorAuditoria }[] = [];
   private readonly byTenant = new Map<number, OrderRecord[]>();
 
   add(tenantId: number, record: OrderRecord) {
@@ -80,7 +82,30 @@ export class FakeRepository implements WorklistRepository {
     return null;
   }
 
-  async saveResults(tenantId: number, entries: SaveEntry[], userId: number | null = null): Promise<void> {
-    this.saves.push({ tenantId, entries, userId });
+  async saveResults(tenantId: number, entries: SaveEntry[], userId: number | null = null, actor?: ActorAuditoria): Promise<void> {
+    this.saves.push({ tenantId, entries, userId, actor });
   }
+
+  async updateResult(tenantId: number, orderId: number, change: ResultChange, actor?: ActorAuditoria): Promise<void> {
+    this.updates.push({ tenantId, orderId, change, actor });
+    const record = await this.findReadyOrder(tenantId, orderId);
+    for (const item of record?.items ?? []) {
+      for (const result of item.results ?? []) {
+        if (result.id === change.resultId) {
+          result.value = change.value;
+          result.flag = change.flag;
+        }
+      }
+    }
+  }
+}
+
+/** HU 7.4: orden con la glucosa ya capturada (resultado 501) para probar modificaciones. */
+export function capturedOrder(id: number, value: string): OrderRecord {
+  const record = order(id, 'F', new Date(1980, 0, 1));
+  record.items[0].capturedParameterIds = [7];
+  record.items[0].results = [
+    { id: 501, parameterId: 7, value, flag: 'Normal', referenceSnapshot: null, createdAt: new Date(2026, 10, 3, 10, 5) },
+  ];
+  return record;
 }

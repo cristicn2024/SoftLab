@@ -1,9 +1,13 @@
+import type { ActorAuditoria } from '../../auditoria/dominio/auditoria.types';
 import {
   CriticalValueError,
   EmptyCaptureError,
+  InvalidReasonError,
   InvalidResultError,
   OrderNotFoundError,
   ParameterNotPendingError,
+  ResultNotFoundError,
+  UnchangedResultError,
 } from './worklist.errors';
 import type { WorklistRepository } from './worklist.repository';
 import {
@@ -17,15 +21,66 @@ import {
   prepareValue,
 } from './worklist.rules';
 import type {
+  CapturedResult,
   CriticalNotificationSave,
+  ItemRecord,
   OrderRecord,
+  ParameterRecord,
   PendingParameter,
+  RangeRule,
   ResultEntry,
+  ResultUpdateInput,
   SaveEntry,
   SavedResult,
+  UpdatedResult,
   Worklist,
   WorklistOrder,
 } from './worklist.types';
+
+type Snapshot = { display?: string | null; unit?: string | null; rule?: RangeRule | null };
+
+function readSnapshot(text: string | null): Snapshot | null {
+  if (!text) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed !== null && typeof parsed === 'object') return parsed as Snapshot;
+  } catch {
+    // Snapshot ilegible: se usa el rango vigente del parámetro.
+  }
+  return null;
+}
+
+/** HU 7.4: resultados ya guardados, con la regla con la que se capturaron para poder corregirlos. */
+function buildCaptured(item: ItemRecord, gender: string, ageYears: number): CapturedResult[] {
+  const captured: CapturedResult[] = [];
+  for (const result of item.results ?? []) {
+    let parameter: ParameterRecord | null = null;
+    for (const candidate of item.parameters) {
+      if (candidate.id === result.parameterId) parameter = candidate;
+    }
+    if (parameter === null) continue;
+
+    const range = pickRange(parameter.ranges, gender, ageYears);
+    const snapshot = readSnapshot(result.referenceSnapshot);
+    let rule = buildRule(range, parameter.qualitativeExpected);
+    if (snapshot !== null && snapshot.rule !== undefined) rule = snapshot.rule;
+
+    captured.push({
+      resultId: result.id,
+      orderItemId: item.id,
+      parameterId: parameter.id,
+      testName: item.testName,
+      parameterName: parameter.name,
+      unit: snapshot?.unit ?? range?.unit ?? parameter.unit,
+      value: result.value ?? '',
+      flag: result.flag,
+      rangeText: snapshot?.display ?? describeRange(range, parameter.qualitativeExpected),
+      rule,
+      capturedAt: result.createdAt,
+    });
+  }
+  return captured;
+}
 
 function hasResult(capturedParameterIds: number[], parameterId: number): boolean {
   return capturedParameterIds.includes(parameterId);
@@ -34,10 +89,12 @@ function hasResult(capturedParameterIds: number[], parameterId: number): boolean
 function buildOrder(record: OrderRecord, today: Date): WorklistOrder {
   const ageYears = calculateAge(record.patient.birthDate, record.processedAt ?? today);
   const pending: PendingParameter[] = [];
+  const captured: CapturedResult[] = [];
   let capturedCount = 0;
 
   for (const item of record.items) {
     capturedCount = capturedCount + item.capturedParameterIds.length;
+    captured.push(...buildCaptured(item, record.patient.gender, ageYears));
     if (item.externalLab !== null) {
       continue;
     }
@@ -92,6 +149,7 @@ function buildOrder(record: OrderRecord, today: Date): WorklistOrder {
       ageYears,
     },
     pending,
+    captured,
   };
 }
 
@@ -171,6 +229,7 @@ export class WorklistService {
     entries: ResultEntry[],
     today: Date = new Date(),
     userId: number | null = null,
+    actor?: ActorAuditoria,
   ): Promise<SavedResult[]> {
     if (entries.length === 0) {
       throw new EmptyCaptureError();
@@ -209,16 +268,71 @@ export class WorklistService {
         value: prepared.value,
         flag,
         notification,
+        testName: parameter.testName,
+        parameterName: parameter.parameterName,
         referenceSnapshot: JSON.stringify({ display: parameter.rangeText, unit: parameter.unit, rule: parameter.rule, reference: parameter.reference, processedAt: order.referenceContext?.processedAt?.toISOString() ?? today.toISOString(), condition: order.referenceContext?.condition ?? '', weeks: order.referenceContext?.weeks ?? null }),
       });
     }
 
-    await this.repository.saveResults(tenantId, toSave, userId);
+    await this.repository.saveResults(tenantId, toSave, userId, actor);
 
     const saved: SavedResult[] = [];
     for (const entry of toSave) {
       saved.push({ orderItemId: entry.orderItemId, parameterId: entry.parameterId, value: entry.value, flag: entry.flag });
     }
     return saved;
+  }
+
+  /**
+   * HU 7.4 CA3 · Corrige un resultado ya guardado. Se valida igual que en la captura y el repositorio
+   * registra en la bitácora, sin pedir nada extra al usuario, quién, cuándo, desde dónde, el valor
+   * anterior y el nuevo.
+   */
+  async updateResult(
+    tenantId: number,
+    orderId: number,
+    resultId: number,
+    input: ResultUpdateInput,
+    today: Date = new Date(),
+    actor?: ActorAuditoria,
+  ): Promise<UpdatedResult> {
+    const order = await this.getOrder(tenantId, orderId, today);
+    let current: CapturedResult | null = null;
+    for (const result of order.captured) {
+      if (result.resultId === resultId) current = result;
+    }
+    if (current === null) throw new ResultNotFoundError(resultId);
+
+    const prepared = prepareValue(input.value, current.rule);
+    if (!prepared.ok) throw new InvalidResultError(current.parameterName, prepared.message);
+    if (prepared.value === current.value) throw new UnchangedResultError(current.parameterName);
+
+    const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
+    if (reason.length > 255) throw new InvalidReasonError();
+
+    const flag = interpretValue(prepared.value, current.rule);
+    let notification: CriticalNotificationSave | undefined;
+    if (flag === 'HH' || flag === 'LL') {
+      const read = readNotification({ orderItemId: current.orderItemId, parameterId: current.parameterId, value: input.value, notification: input.notification }, today);
+      if (read === null) throw new CriticalValueError(current.parameterName, flag);
+      notification = read;
+    }
+
+    await this.repository.updateResult(
+      tenantId,
+      orderId,
+      {
+        resultId,
+        expectedValue: current.value,
+        value: prepared.value,
+        flag,
+        notification,
+        reason: reason === '' ? null : reason,
+        testName: current.testName,
+        parameterName: current.parameterName,
+      },
+      actor,
+    );
+    return { resultId, value: prepared.value, flag };
   }
 }

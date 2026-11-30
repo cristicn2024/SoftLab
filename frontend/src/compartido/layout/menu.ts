@@ -43,7 +43,9 @@ export const MENU: ElementoMenu[] = [
   },
   {
     etiqueta: 'Administración',
-    subelementos: []
+    subelementos: [
+      { etiqueta: 'Bitácora de auditoría', ruta: '/administracion/bitacora' }
+    ]
   },
   {
     etiqueta: 'Reportes',

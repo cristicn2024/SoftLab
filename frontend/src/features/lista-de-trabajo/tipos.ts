@@ -34,6 +34,36 @@ export type OrdenDeLista = {
     ageYears: number
   }
   pending: ParametroPendiente[]
+  /** HU 7.4: resultados ya guardados que se pueden corregir. */
+  captured?: ResultadoGuardado[]
+}
+
+/** HU 7.4 · Resultado ya guardado en la orden. */
+export type ResultadoGuardado = {
+  resultId: number
+  orderItemId: number
+  parameterId: number
+  testName: string
+  parameterName: string
+  unit: string | null
+  value: string
+  flag: string | null
+  rangeText: string | null
+  rule: RangeRule | null
+  capturedAt: string
+}
+
+/** HU 7.4 CA3 · Corrección de un resultado; el motivo es opcional. */
+export type ModificacionResultado = {
+  value: string
+  reason?: string
+  notification?: NotificacionCritica
+}
+
+export type ResultadoModificado = {
+  resultId: number
+  value: string
+  flag: string
 }
 
 export type ListaDeTrabajo = {

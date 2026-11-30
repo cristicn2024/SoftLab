@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
 import type { Sesion } from '../../auth/dominio/sesion';
+import { actorDeSesion } from '../auditoria/dominio/auditoria.rules';
 import { IdPositivoPipe } from '../../comun/pipes/id-positivo.pipe';
 import { CobroService } from './dominio/cobro.service';
 import type { Actor } from './dominio/cobro.types';
@@ -12,7 +13,7 @@ const ID_ORDEN_INVALIDO = 'El id de la orden no es válido.';
 const ID_PAGO_INVALIDO = 'El id del pago no es válido.';
 
 function actorDe(sesion: Sesion): Actor {
-  return { tenantId: sesion.tenantId, name: sesion.nombre, isAdmin: sesion.rol === 'admin' };
+  return { tenantId: sesion.tenantId, name: sesion.nombre, isAdmin: sesion.rol === 'admin', audit: actorDeSesion(sesion) };
 }
 
 @ApiTags('cobro')

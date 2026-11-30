@@ -28,6 +28,13 @@ SoftLab reúne los flujos de recepción y captura de resultados en una interfaz 
 - API en `/api/worklist` (requiere el encabezado `x-tenant-id`). Sus datos de prueba se cargan solos al correr `npm run dev`.
 - Pruebas: `npm test` en `backend` y en `frontend`.
 
+### HU 7.4 · Trazabilidad inviolable por usuario
+
+- Cobros, descuentos, cancelaciones de pago, capturas y correcciones de resultados quedan en una bitácora de auditoría con usuario, hora exacta, sucursal y qué cambió (valor anterior y nuevo).
+- La bitácora no se puede modificar ni borrar: la API solo la lee, MySQL lo impide con triggers y cada registro va encadenado por hash al anterior para detectar alteraciones.
+- Consulta (solo administrador) en `/administracion/bitacora`, con filtros por usuario, módulo, orden y fechas, y verificación de integridad.
+- En la captura de resultados, los resultados ya guardados se pueden corregir (`PUT /api/worklist/orders/:id/results/:resultId`); el cambio se registra sin pedir nada extra.
+
 ## Cómo correr el proyecto
 
 Se necesita Node 20 o más reciente y un MySQL 8 corriendo. Para tener el MySQL sin instalar nada, en la raíz del repositorio:
@@ -67,6 +74,7 @@ Las cuentas de prueba usan el correo `@santalucia.demo` y la contraseña `softla
 | `npm run db:preparar` | Lo que hace `npm run dev` antes de arrancar: tablas y datos si la base está vacía |
 | `npm run db:seed` | Borra y vuelve a crear el laboratorio demo; no toca otros laboratorios |
 | `npm run db:reset` | Borra toda la base y vuelve a cargar los datos de prueba |
+| `npm run db:proteger-bitacora` | Reinstala los triggers que impiden modificar o borrar la bitácora de auditoría |
 
 ### Si algo falla
 
@@ -84,5 +92,6 @@ Las cuentas de prueba usan el correo `@santalucia.demo` y la contraseña `softla
 - [Lista de trabajo](http://localhost:5173/resultados/lista-de-trabajo)
 - [Entrega de resultados](http://localhost:5173/resultados/entrega)
 - [Plantillas de informe](http://localhost:5173/resultados/plantillas)
+- [Bitácora de auditoría](http://localhost:5173/administracion/bitacora)
 
 > Mantén las terminales del backend y frontend abiertas mientras revisas la aplicación.

@@ -1,17 +1,28 @@
 import { selectReference, type ReferenceRule } from '../../referencias/referencias.rules';
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { Prisma, ReferenceRange, SampleStatus } from '@prisma/client';
+import type { ActorAuditoria } from '../../auditoria/dominio/auditoria.types';
+import { registrarAuditoria } from '../../auditoria/infra/registrar-auditoria';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { ResultAlreadyCapturedError } from '../dominio/worklist.errors';
+import { ResultAlreadyCapturedError, ResultChangedError, ResultLockedError, ResultNotFoundError } from '../dominio/worklist.errors';
 import type { WorklistRepository } from '../dominio/worklist.repository';
 import type {
+  CapturedRecord,
   ItemRecord,
   OrderRecord,
   ParameterRecord,
   RangeRecord,
   SampleRecord,
+  ResultChange,
   SaveEntry,
 } from '../dominio/worklist.types';
+
+const SIN_ACTOR: ActorAuditoria = { usuarioId: null, nombre: 'Usuario sin nombre', rol: null, sucursalId: null };
+
+function actorDe(actor: ActorAuditoria | undefined, userId: number | null): ActorAuditoria {
+  if (actor !== undefined) return actor;
+  return { ...SIN_ACTOR, usuarioId: userId };
+}
 
 const READY_SAMPLE_STATUSES: SampleStatus[] = ['received'];
 
@@ -95,9 +106,18 @@ function toOrderRecord(row: OrderRow): OrderRecord {
     }
 
     const capturedParameterIds: number[] = [];
+    const results: CapturedRecord[] = [];
     for (const result of item.testResults) {
       if (result.parameterId !== null) {
         capturedParameterIds.push(result.parameterId);
+        results.push({
+          id: result.id,
+          parameterId: result.parameterId,
+          value: result.resultValue ?? null,
+          flag: result.flag ?? null,
+          referenceSnapshot: result.referenceSnapshot ?? null,
+          createdAt: result.createdAt,
+        });
       }
     }
 
@@ -107,6 +127,7 @@ function toOrderRecord(row: OrderRow): OrderRecord {
       externalLab: item.test.externalLab,
       parameters,
       capturedParameterIds,
+      results,
     });
   }
 
@@ -178,15 +199,17 @@ export class WorklistPrismaRepository implements WorklistRepository {
     return record;
   }
 
-  async saveResults(tenantId: number, entries: SaveEntry[], userId: number | null = null): Promise<void> {
+  async saveResults(tenantId: number, entries: SaveEntry[], userId: number | null = null, actor?: ActorAuditoria): Promise<void> {
+    const quien = actorDe(actor, userId);
     try {
       await this.prisma.$transaction(async tx => {
         const items = await tx.orderItem.findMany({where:{id:{in:entries.map(e=>e.orderItemId)},order:{tenantId}},select:{id:true,orderId:true}});
         const branchByOrder = new Map<number, number>();
+        const folioByOrder = new Map<number, string | null>();
         for (const orderId of [...new Set(items.map(i=>i.orderId))].sort((a,b)=>a-b)) {
           await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} AND tenant_id = ${tenantId} FOR UPDATE`;
           const order = await tx.order.findFirst({where:{id:orderId,tenantId}});
-          if(order) branchByOrder.set(orderId, order.branchId);
+          if(order) { branchByOrder.set(orderId, order.branchId); folioByOrder.set(orderId, order.folio); }
           if(!order || order.resultsDeliveredAt || await tx.orderReport.count({where:{orderId,tenantId}})) throw new ConflictException('No se pueden cambiar resultados de un informe emitido');
           const entry=entries.find(e=>items.some(i=>i.id===e.orderItemId&&i.orderId===orderId))!;
           const snapshot=entry.referenceSnapshot ? JSON.parse(entry.referenceSnapshot) : null;
@@ -200,11 +223,78 @@ export class WorklistPrismaRepository implements WorklistRepository {
             const orderId = items.find(i=>i.id===entry.orderItemId)!.orderId;
             await tx.criticalNotification.create({data:{tenantId,resultId:result.id,userId,branchId:branchByOrder.get(orderId)!,recipient:entry.notification.recipient,recipientName:entry.notification.recipientName,contactMethod:entry.notification.contactMethod,notifiedAt:entry.notification.notifiedAt}});
           }
+          // HU 7.4 CA1: cada resultado capturado queda en la bitácora inviolable.
+          const ordenId = items.find(i=>i.id===entry.orderItemId)?.orderId ?? null;
+          const parametro = entry.parameterName ?? `Parámetro ${entry.parameterId}`;
+          await registrarAuditoria(tx, tenantId, quien, {
+            modulo: 'resultados',
+            accion: 'Capturó resultado',
+            entidad: 'resultado',
+            entidadId: result.id,
+            ordenId,
+            folio: ordenId === null ? null : folioByOrder.get(ordenId) ?? null,
+            resumen: `${entry.testName ?? ''} · ${parametro}: ${entry.value} (${entry.flag})`.replace(/^ · /, ''),
+            antes: null,
+            despues: { estudio: entry.testName ?? null, parametro, valor: entry.value, bandera: entry.flag },
+            sucursalRespaldoId: ordenId === null ? null : branchByOrder.get(ordenId) ?? null,
+          });
         }
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw new ResultAlreadyCapturedError();
       throw error;
     }
+  }
+
+  async updateResult(tenantId: number, orderId: number, change: ResultChange, actor?: ActorAuditoria): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} AND tenant_id = ${tenantId} FOR UPDATE`;
+      const order = await tx.order.findFirst({ where: { id: orderId, tenantId } });
+      if (order === null) throw new ResultNotFoundError(change.resultId);
+      if (order.resultsDeliveredAt || (await tx.orderReport.count({ where: { orderId, tenantId } }))) {
+        throw new ResultLockedError();
+      }
+
+      const current = await tx.testResult.findFirst({
+        where: { id: change.resultId, tenantId, orderItem: { orderId } },
+      });
+      if (current === null) throw new ResultNotFoundError(change.resultId);
+      if ((current.resultValue ?? '') !== change.expectedValue) throw new ResultChangedError();
+
+      await tx.testResult.update({
+        where: { id: current.id },
+        data: { resultValue: change.value, flag: change.flag, isAlert: change.flag !== 'Normal' && change.flag !== '—' },
+      });
+      if (change.notification) {
+        await tx.criticalNotification.create({
+          data: {
+            tenantId,
+            resultId: current.id,
+            userId: actor?.usuarioId ?? null,
+            branchId: order.branchId,
+            recipient: change.notification.recipient,
+            recipientName: change.notification.recipientName,
+            contactMethod: change.notification.contactMethod,
+            notifiedAt: change.notification.notifiedAt,
+          },
+        });
+      }
+
+      // HU 7.4 CA3: quién, cuándo, desde qué sucursal, valor original y valor nuevo, sin pedir nada extra.
+      let resumen = `${change.testName} · ${change.parameterName}: ${current.resultValue ?? '—'} → ${change.value}`;
+      if (change.reason !== null) resumen = `${resumen} · Motivo: ${change.reason}`;
+      await registrarAuditoria(tx, tenantId, actor ?? SIN_ACTOR, {
+        modulo: 'resultados',
+        accion: 'Modificó resultado',
+        entidad: 'resultado',
+        entidadId: current.id,
+        ordenId: orderId,
+        folio: order.folio,
+        resumen,
+        antes: { estudio: change.testName, parametro: change.parameterName, valor: current.resultValue, bandera: current.flag },
+        despues: { estudio: change.testName, parametro: change.parameterName, valor: change.value, bandera: change.flag },
+        sucursalRespaldoId: order.branchId,
+      });
+    });
   }
 }

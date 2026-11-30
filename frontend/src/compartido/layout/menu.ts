@@ -44,7 +44,9 @@ export const MENU: ElementoMenu[] = [
   },
   {
     etiqueta: 'Administración',
-    subelementos: []
+    subelementos: [
+      { etiqueta: 'Acceso por sucursal', permiso: 'usuarios', ruta: '/administracion/acceso-sucursales' }
+    ]
   },
   {
     etiqueta: 'Reportes',

@@ -18,6 +18,7 @@ const PaginaCapturaDeResultados = lazy(() => import('./features/lista-de-trabajo
 const PaginaEntrega = lazy(() => import('./features/entrega/PaginaEntrega'))
 const PaginaEditarEstudio = lazy(() => import('./features/catalogo-estudios/PaginaEditarEstudio'))
 const PaginaEstudiosExternos = lazy(() => import('./features/catalogo-estudios/PaginaEstudiosExternos'))
+const PaginaAccesoSucursales = lazy(() => import('./features/accesos/PaginaAccesoSucursales'))
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
               <Route path="resultados/lista-de-trabajo" element={<PaginaListaDeTrabajo />} />
               <Route path="resultados/lista-de-trabajo/:idOrden" element={<PaginaCapturaDeResultados />} />
               <Route path="resultados/plantillas" element={<ReportTemplatePage />} />
+              <Route path="administracion/acceso-sucursales" element={<PaginaAccesoSucursales />} />
             </Route>
             <Route path="corte-caja" element={<Navigate to="/ordenes/corte-caja" replace />} />
             <Route path="plantillas" element={<Navigate to="/resultados/plantillas" replace />} />

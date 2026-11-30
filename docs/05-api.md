@@ -97,6 +97,17 @@ Controller: `backend/src/modules/reportes/reportes.controller.ts`.
 
 La emisión requiere una plantilla predeterminada, coordina cambios con transacción/bloqueo de orden y actualiza `resultsDeliveredAt`. Los canales email/portal no implementan transporte externo en el código.
 
+## Control de acceso multisucursal (HU 7.3)
+
+Controller: `backend/src/modules/accesos/accesos.controller.ts`. Ambos endpoints exigen sesión activa con el permiso `usuarios` (rol base de administración).
+
+| Método y ruta | Descripción | Parámetros/cuerpo | Respuesta correcta | Errores / acceso |
+|---|---|---|---|---|
+| `GET /api/accesos/sucursales` | Lista las sucursales del laboratorio y, por empleado, en cuáles puede iniciar sesión y registrar datos. | Sin parámetros. | `200 { sucursales: [{id,name}], empleados: [{ id, nombre, correo, rol, activo, principalId, sucursalIds }] }`. | 401 sin sesión; 403 sin permiso `usuarios`. |
+| `PUT /api/accesos/usuarios/:id/sucursales` | Reemplaza las sucursales permitidas de un empleado. | Path `id` positivo; JSON `{ sucursalIds: number[], principalId?: number \| null }`. Lista vacía retira todo acceso. Sin `principalId` se conserva la principal actual si sigue permitida; si no, la primera de la lista. | `200` empleado actualizado (misma forma que en el listado). | 400 ID inválido; 404 empleado de otro laboratorio; 409 si el administrador intenta quitarse la sucursal de su sesión activa; 422 forma inválida, repetidas, principal fuera de la lista o sucursal de otro laboratorio. |
+
+Las sucursales permitidas se guardan en `users.branch_id` (principal) y `user_branches` (adicionales). El inicio de sesión (HU 7.5) solo ofrece esas sucursales y rechaza cuentas sin ninguna; el guard de sesión las vuelve a comprobar en cada petición, así que retirar una sucursal invalida de inmediato las sesiones abiertas en ella.
+
 ## Convenciones de error
 
 | Código | Uso general |

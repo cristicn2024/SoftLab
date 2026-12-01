@@ -43,7 +43,9 @@ export const MENU: ElementoMenu[] = [
   },
   {
     etiqueta: 'Administración',
-    subelementos: []
+    subelementos: [
+      { etiqueta: 'Roles y permisos', ruta: '/administracion/roles' }
+    ]
   },
   {
     etiqueta: 'Reportes',

@@ -14,7 +14,7 @@ Este documento resume la API HTTP que declaran los controllers NestJS. Los cuerp
 
 ### Convención de roles
 
-No encontré `@Roles(...)` aplicado a los controllers. La tabla indica restricciones declaradas por regla de dominio; las operaciones “admin” usan el valor de `x-user-role`, no una identidad verificada. Los otros endpoints requieren el tenant, pero no declaran rol mínimo.
+La mayoría de los controllers no declara `@Roles(...)`; sus restricciones dependen de reglas de dominio. Las operaciones “admin” usan el valor de `x-user-role`, no una identidad verificada. `GET /api/roles`, `POST /api/roles` y `PUT /api/roles/:id` sí declaran `@Roles('admin')`. `GET /api/roles/effective` es la excepción: permite que cada usuario consulte los permisos vigentes de su rol asignado.
 
 ## Salud
 
@@ -96,6 +96,32 @@ Controller: `backend/src/modules/reportes/reportes.controller.ts`.
 | `GET /api/verify-report/:token` | Verifica token QR sin sesión de tenant. | Path `token`; endpoint `@Publico`. | `200 { valid:true, laboratory, patient, issuedAt }`. | `404 { valid:false, message:"Documento no auténtico" }`. Público. |
 
 La emisión requiere una plantilla predeterminada, coordina cambios con transacción/bloqueo de orden y actualiza `resultsDeliveredAt`. Los canales email/portal no implementan transporte externo en el código.
+
+## Roles y permisos (HU 7.1)
+
+Controller: `backend/src/modules/roles/roles.controller.ts`. La gestión completa exige `x-user-role=admin`.
+
+| Método y ruta | Descripción | Parámetros/cuerpo | Respuesta correcta | Errores / acceso |
+|---|---|---|---|---|
+| `GET /api/roles` | Lista los roles del laboratorio con el conteo real de usuarios asignados. | Sin parámetros. | `200 Rol[]`: `{ id, name, isSystem, userCount, permissions: string[], createdAt, updatedAt }`. | 400 sin tenant; 403 sin rol admin. |
+| `GET /api/roles/permissions` | Catálogo estable de módulos y submódulos para la matriz de permisos. | Sin parámetros. | `200 [{ module, submodules: [{ key, label, description }] }]`. | 400 sin tenant; 403 sin rol admin. |
+| `GET /api/roles/audit` | Bitácora de creación y edición, más reciente primero (máximo 200). | Sin parámetros. | `200` registros `{ id, userName, action, before, after, createdAt, role }`. | 400 sin tenant; 403 sin rol admin. |
+| `GET /api/roles/effective` | Resuelve en vivo el rol y permisos del usuario `x-user-id`. | Sin parámetros; usa `x-user-id` de la sesión. | `200 { role: {id,name}\|null, permissions: string[] }`. Sin usuario o sin rol asignado devuelve `role: null` y `permissions: []`. | 400 sin tenant; no exige rol admin. |
+| `GET /api/roles/:id` | Consulta un rol del laboratorio y sus permisos. | Path `id` entero positivo. | `200 Rol`. | 400 ID inválido/tenant; 403 sin rol admin; 404 rol inexistente o de otro laboratorio. |
+| `POST /api/roles` | Crea un rol personalizado. | `{ name: string, permissions: string[] }`. Nombre de 2 a 60 caracteres; al menos un permiso válido. | `201 Rol & { message, affectedUsers }`. `userCount` inicia en `0`. | 400 nombre vacío/corto, sin permisos o permiso inválido; 403 sin rol admin; 409 nombre duplicado (sin distinguir mayúsculas, acentos ni espacios). |
+| `PUT /api/roles/:id` | Edita nombre y/o permisos y propaga el cambio a los usuarios asignados. | Path `id`; body igual que `POST`. | `200 Rol & { message, affectedUsers }`. | 400 validación/ID; 403 sin rol admin; 404 rol inexistente; 409 nombre duplicado o retiro del último permiso de administración del laboratorio. |
+
+Los permisos se resuelven desde `role_permissions` en cada consulta; actualizar un rol no reasigna usuarios. Cada `POST`/`PUT` inserta un registro inmutable en `role_audit`. Las claves de permiso disponibles son:
+
+| Módulo | Submódulo | Clave |
+|---|---|---|
+| Recepción | Pacientes y órdenes | `recepcion.pacientes_ordenes` |
+| Catálogo | Estudios y rangos | `catalogo.estudios_rangos` |
+| Toma de muestras | Tubos, etiquetas y rastreo | `muestras.tubos_etiquetas_rastreo` |
+| Resultados | Captura de resultados | `resultados.captura` |
+| Resultados | Validación y firma | `resultados.validacion_firma` |
+| Administración | Usuarios y roles | `administracion.usuarios_roles` |
+| Reportes | Ventas y estadísticas | `reportes.ventas_estadisticas` |
 
 ## Convenciones de error
 

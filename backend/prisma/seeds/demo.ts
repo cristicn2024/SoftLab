@@ -20,6 +20,7 @@ import { buscarEstudio, buscarPerfil, ESTUDIOS, PERFILES } from './demo-catalogo
 import type { EstudioDef } from './demo-catalogo';
 import { CORTES_CERRADOS, MEDICOS, ORDENES, PACIENTES, USUARIOS } from './demo-ordenes';
 import type { OrdenDef, Sucursal } from './demo-ordenes';
+import { normalizarNombre } from '../../src/modules/roles/dominio/roles.rules';
 
 type Tx = Prisma.TransactionClient;
 
@@ -29,6 +30,62 @@ const SUBDOMINIO = 'central';
 const ID_PREFERIDO = 1;
 
 const METODOS: Record<string, string> = { cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' };
+
+interface RolDemo {
+  nombre: string;
+  sistema?: boolean;
+  permisos: string[];
+}
+
+const ROLES_DEMO: RolDemo[] = [
+  {
+    nombre: 'Administradora',
+    sistema: true,
+    permisos: [
+      'recepcion.pacientes_ordenes',
+      'catalogo.estudios_rangos',
+      'muestras.tubos_etiquetas_rastreo',
+      'resultados.captura',
+      'resultados.validacion_firma',
+      'administracion.usuarios_roles',
+      'reportes.ventas_estadisticas',
+    ],
+  },
+  {
+    nombre: 'Recepcionista',
+    permisos: [
+      'recepcion.pacientes_ordenes',
+      'muestras.tubos_etiquetas_rastreo',
+    ],
+  },
+  {
+    nombre: 'Químico analista',
+    permisos: [
+      'catalogo.estudios_rangos',
+      'resultados.captura',
+      'resultados.validacion_firma',
+    ],
+  },
+  {
+    nombre: 'Responsable sanitario',
+    permisos: [
+      'catalogo.estudios_rangos',
+      'resultados.captura',
+      'resultados.validacion_firma',
+      'reportes.ventas_estadisticas',
+    ],
+  },
+  {
+    nombre: 'Cajero',
+    permisos: ['recepcion.pacientes_ordenes'],
+  },
+];
+
+function rolDemoParaUsuario(rol: 'admin' | 'receptionist' | 'chemist'): string {
+  if (rol === 'admin') return 'Administradora';
+  if (rol === 'receptionist') return 'Recepcionista';
+  return 'Químico analista';
+}
 
 interface EstudioCreado {
   id: number;
@@ -119,6 +176,9 @@ async function borrarLaboratorio(tx: Tx, tenantId: number): Promise<void> {
   await tx.doctor.deleteMany({ where });
   await tx.patient.deleteMany({ where });
   await tx.user.deleteMany({ where });
+  await tx.roleAudit.deleteMany({ where });
+  await tx.rolePermission.deleteMany({ where: { role: { tenantId } } });
+  await tx.role.deleteMany({ where });
   await tx.branch.deleteMany({ where });
   await tx.tenant.delete({ where: { id: tenantId } });
 }
@@ -283,6 +343,32 @@ function calcularBandera(creado: EstudioCreado, parametro: string, valor: string
   return interpretValue(valor, buildRule(rango, esperado));
 }
 
+async function crearRoles(tx: Tx, tenantId: number): Promise<Record<string, number>> {
+  const ids: Record<string, number> = {};
+  for (const def of ROLES_DEMO) {
+    const rol = await tx.role.create({
+      data: {
+        tenantId,
+        name: def.nombre,
+        normalizedName: normalizarNombre(def.nombre),
+        isSystem: def.sistema === true,
+        permissions: { create: def.permisos.map(permissionKey => ({ permissionKey })) },
+      },
+    });
+    ids[def.nombre] = rol.id;
+    await tx.roleAudit.create({
+      data: {
+        tenantId,
+        roleId: rol.id,
+        userName: 'Seed de demostración',
+        action: 'create',
+        after: { name: def.nombre, permissions: def.permisos },
+      },
+    });
+  }
+  return ids;
+}
+
 export async function sembrarDemo(prisma: PrismaClient): Promise<ResumenDemo> {
   const ahora = new Date();
   const clave = hashClave(CLAVE_DEMO);
@@ -301,6 +387,8 @@ export async function sembrarDemo(prisma: PrismaClient): Promise<ResumenDemo> {
       sucursales.central = central.id;
       sucursales.norte = norte.id;
 
+      const roles = await crearRoles(tx, tenantId);
+
       const usuarios: Record<string, { id: number; nombre: string }> = {};
       for (const def of USUARIOS) {
         const usuario = await tx.user.create({
@@ -311,6 +399,7 @@ export async function sembrarDemo(prisma: PrismaClient): Promise<ResumenDemo> {
             email: def.correo,
             passwordHash: clave,
             role: def.rol,
+            roleId: roles[rolDemoParaUsuario(def.rol)] ?? null,
           },
         });
         usuarios[def.clave] = { id: usuario.id, nombre: def.nombre };

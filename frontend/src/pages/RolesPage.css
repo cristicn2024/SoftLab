@@ -1,0 +1,248 @@
+.roles-pagina {
+  --roles-borde: var(--sl-linea);
+  --roles-fondo-panel: var(--sl-superficie);
+}
+
+.roles-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.roles-pagina button {
+  padding: 9px 14px;
+  border: 1px solid var(--roles-borde);
+  background: #fff;
+  color: var(--sl-texto);
+  font: inherit;
+  cursor: pointer;
+}
+
+.roles-pagina button:hover:not(:disabled) {
+  border-color: var(--sl-acento);
+}
+
+.roles-pagina button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.roles-pagina .roles-boton-primario {
+  background: var(--sl-acento);
+  border-color: var(--sl-acento);
+  color: #fff;
+}
+
+.roles-aviso {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px solid #7fa38e;
+  border-left: 4px solid var(--sl-acento);
+  background: #eef6f0;
+  color: #1d4630;
+}
+
+.roles-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.7fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.roles-panel {
+  background: var(--roles-fondo-panel);
+  border: 1px solid var(--roles-borde);
+  padding: 20px;
+}
+
+.roles-panel h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.roles-lista {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roles-item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+
+.roles-item > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.roles-item b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.roles-item small {
+  color: var(--sl-secundario);
+  font-size: 12px;
+}
+
+.roles-item.activo {
+  border-color: var(--sl-acento);
+  box-shadow: inset 3px 0 0 var(--sl-acento);
+}
+
+.roles-vacio {
+  padding: 18px 0;
+  color: var(--sl-secundario);
+}
+
+.roles-vacio p {
+  margin: 0 0 12px;
+}
+
+.roles-historial-nota {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--roles-borde);
+  color: var(--sl-secundario);
+  font-size: 12px;
+}
+
+.roles-form {
+  display: grid;
+  gap: 16px;
+}
+
+.roles-campo {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.roles-campo input {
+  padding: 10px 12px;
+  border: 1px solid var(--roles-borde);
+  background: #fff;
+  color: var(--sl-texto);
+  font: inherit;
+}
+
+.roles-campo small {
+  font-weight: 400;
+  color: var(--sl-secundario);
+}
+
+.roles-matriz {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--roles-borde);
+  background: #fff;
+}
+
+.roles-matriz legend {
+  padding: 0 6px;
+  color: var(--sl-secundario);
+  font: 700 11px monospace;
+  letter-spacing: 0.08em;
+}
+
+.roles-modulo {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--roles-borde);
+}
+
+.roles-modulo:last-child {
+  border-bottom: 0;
+}
+
+.roles-modulo h3 {
+  margin: 0;
+  color: var(--sl-acento);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.roles-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.roles-check input {
+  margin-top: 3px;
+}
+
+.roles-check span {
+  display: grid;
+  gap: 2px;
+}
+
+.roles-check small {
+  color: var(--sl-secundario);
+  font-size: 12px;
+}
+
+.roles-nota {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--sl-acento);
+  background: #edf3ee;
+  color: #2f4c3d;
+  font-size: 13px;
+}
+
+.roles-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.roles-auditoria {
+  margin-top: 20px;
+}
+
+.roles-auditoria details {
+  padding: 10px 0;
+  border-top: 1px solid var(--roles-borde);
+}
+
+.roles-auditoria summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.roles-auditoria h3 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: var(--sl-secundario);
+}
+
+.roles-auditoria pre {
+  margin: 0;
+  padding: 10px;
+  background: #eef0ec;
+  font-size: 12px;
+  overflow-x: auto;
+}
+
+@media (max-width: 900px) {
+  .roles-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -8,11 +8,12 @@ import { CobroModule } from './modules/cobro/cobro.module';
 import { PlantillasModule } from './modules/plantillas/plantillas.module';
 import { OrdenesModule } from './modules/ordenes/ordenes.module';
 import { ReportesModule } from './modules/reportes/reportes.module';
+import { RolesModule } from './modules/roles/roles.module';
 import { WorklistModule } from './modules/worklist/worklist.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
-  imports: [ReferenciasModule, CatalogoModule, ExternosModule, PrismaModule, HealthModule, WorklistModule, CobroModule, PlantillasModule, ReportesModule, OrdenesModule, CorteCajaModule],
+  imports: [ReferenciasModule, CatalogoModule, ExternosModule, PrismaModule, HealthModule, WorklistModule, CobroModule, PlantillasModule, ReportesModule, OrdenesModule, CorteCajaModule, RolesModule],
 })
 export class AppModule {}
 

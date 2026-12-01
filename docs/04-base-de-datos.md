@@ -79,7 +79,7 @@ Las tablas físicas usan los nombres `@@map` indicados en `backend/prisma/schema
 |---|---|
 | `Tenant` / `tenants` | Laboratorio y raíz de aislamiento; nombre, subdominio único y estado. Tiene sucursales, usuarios, pacientes, catálogo, órdenes, pagos y demás datos del dominio. |
 | `Branch` / `branches` | Sucursal perteneciente a tenant; asociada a usuarios, órdenes, pagos, cortes y plantillas. |
-| `User` / `users` | Usuario, sucursal opcional, email único global, hash de contraseña y rol. Se relaciona con validación de resultados, caja, pagos e indicaciones. No hay login API visible que valide `passwordHash`. |
+| `User` / `users` | Usuario, sucursal opcional, email único global, hash de contraseña y rol legado. `roleId` opcional apunta a un rol personalizado (`assignedRole`), conservando el enum `role` durante la transición de la HU 7.2. Se relaciona con validación de resultados, caja, pagos e indicaciones. No hay login API visible que valide `passwordHash`. |
 | `Patient` / `patients` | Identidad clínica básica, fecha de nacimiento, sexo y contactos; relacionado con órdenes. `patientCode` es único por tenant cuando no es nulo. |
 | `Doctor` / `doctors` | Médico solicitante con cédula/especialidad/contacto; opcional en orden. No confundir con `Practitioner`. |
 | `TestCatalog` / `test_catalog` | Catálogo de estudios: código, precio, muestra, contenedor, volumen/unidad, ayuno, instrucciones preanalíticas y sexo aplicable, además de rangos, laboratorio externo y tiempo estimado. Relacionado con instrucciones, perfiles y conceptos de orden. |
@@ -102,6 +102,9 @@ Las tablas físicas usan los nombres `@@map` indicados en `backend/prisma/schema
 | `TestParameter` / `test_parameters` | Parámetro ordenado de un estudio; unidad, esperado cualitativo y valor previo opcional. Tiene rangos y resultados. |
 | `ReferenceRange` / `reference_ranges` | Rango opcionalmente ligado a parámetro y filtrable por sexo/edad; incluye límites, inclusividad y valores críticos. |
 | `CriticalNotification` / `critical_notifications` | Auditoría de notificación crítica a paciente/médico y método de contacto. El esquema existe, pero no encontré endpoint/servicio que lo use. |
+| `Role` / `roles` | Rol personalizado por tenant: nombre visible, nombre normalizado único, bandera `isSystem` y fechas. Se relaciona con usuarios asignados, permisos y auditoría. |
+| `RolePermission` / `role_permissions` | Tabla puente con clave compuesta `(roleId, permissionKey)`; la clave debe pertenecer al catálogo estático de siete submódulos. |
+| `RoleAudit` / `role_audit` | Bitácora inmutable de creación/edición de roles con usuario, acción, JSON anterior/nuevo y fecha. Solo se inserta y se consulta. |
 
 ## Enums
 
@@ -124,7 +127,7 @@ Las tablas físicas usan los nombres `@@map` indicados en `backend/prisma/schema
 ## Índices y unicidad relevantes
 
 - Únicos globales: `Tenant.subdomain`, `User.email`, `Order.folio`, `Sample.barcode`, `OrderReport.qrToken`.
-- Compuestos: catálogo `(tenantId, code)`; paciente `(tenantId, patientCode)`; perfil-estudio `(profileId, testId)`; resultado `(orderItemId, parameterId)`; corte `(tenantId, branchId, cashierId, cutDate, shift)`; practitioner `(tenantId, fullName)`; parámetro `(testId, name)`; confirmación por `orderId`; instrucción `(testId, type, text)`.
+- Compuestos: catálogo `(tenantId, code)`; paciente `(tenantId, patientCode)`; perfil-estudio `(profileId, testId)`; resultado `(orderItemId, parameterId)`; corte `(tenantId, branchId, cashierId, cutDate, shift)`; practitioner `(tenantId, fullName)`; parámetro `(testId, name)`; confirmación por `orderId`; instrucción `(testId, type, text)`; rol `(tenantId, normalizedName)`; permiso `(roleId, permissionKey)`.
 - Hay índices en claves de relación/tenant declarados en schema, incluyendo órdenes por `tenantId`, `patientId`, `doctorId`, `branchId`; pagos por orden, cajero, corte, sucursal y `(tenantId, branchId, createdAt)`.
 - No todos los índices de tenant forman claves compuestas con el ID relacionado. Por confirmar: restricciones físicas adicionales fuera de Prisma.
 
@@ -134,7 +137,7 @@ La mayoría de tablas de negocio almacena `tenantId`; los repositorios filtran p
 
 ## Evolución del esquema, migraciones y seeds
 
-El proyecto mantiene `backend/prisma/migrations`, aunque su script de preparación sincroniza el esquema con `prisma db push --skip-generate`; no ejecuta `prisma migrate deploy`. El cambio HU 3/HU 4 agrega columnas nullable y una tabla de auditoría en `202611160003_hu3_hu4/migration.sql`; no se ejecutó contra ninguna base. Para sincronizar un entorno local ya configurado, el comando no destructivo del proyecto es `npx prisma db push --skip-generate` desde `backend/`, y luego `npx prisma generate`. No usar `db:reset` para aplicar este cambio. Revisar la URL de conexión antes de ejecutar `db push`.
+El proyecto mantiene `backend/prisma/migrations`, aunque su script de preparación sincroniza el esquema con `prisma db push --skip-generate`; no ejecuta `prisma migrate deploy`. El cambio HU 3/HU 4 agrega columnas nullable y una tabla de auditoría en `202611160003_hu3_hu4/migration.sql`; no se ejecutó contra ninguna base. La HU 7.1 agrega `roles`, `role_permissions`, `role_audit` y `users.role_id` en `202612010001_hu7_1_roles/migration.sql`. Para sincronizar un entorno local ya configurado, el comando no destructivo del proyecto es `npx prisma db push --skip-generate` desde `backend/`, y luego `npx prisma generate`. No usar `db:reset` para aplicar este cambio. Revisar la URL de conexión antes de ejecutar `db push`.
 
 | Comando en `backend/` | Comportamiento definido |
 |---|---|

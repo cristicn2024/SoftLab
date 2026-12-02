@@ -87,6 +87,7 @@ export default function RolesPage() {
   }
 
   function seleccionar(rol: Rol) {
+    if (!esAdministrador) return;
     setEdicion(rol.id);
     setNombre(rol.name);
     setPermisos([...rol.permissions]);
@@ -232,7 +233,7 @@ export default function RolesPage() {
           <p className="roles-historial-nota">El historial se conserva en cada cambio.</p>
         </section>
 
-        {formAbierto && (
+        {formAbierto && esAdministrador && (
           <section className="roles-panel" aria-labelledby="titulo-formulario-rol">
             <form onSubmit={guardar} className="roles-form" noValidate>
               <h2 id="titulo-formulario-rol">{edicion === null ? 'Nuevo rol' : 'Editar rol'}</h2>

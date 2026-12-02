@@ -43,11 +43,21 @@ export const MENU: ElementoMenu[] = [
   },
   {
     etiqueta: 'Administración',
-    subelementos: []
+    subelementos: [
+      { etiqueta: 'Usuarios', ruta: '/administracion/usuarios' },
+      { etiqueta: 'Roles y permisos' },
+      { etiqueta: 'Bitácora de auditoría' }
+    ]
   },
   {
     etiqueta: 'Reportes',
-    subelementos: []
+    subelementos: [
+      { etiqueta: 'Ventas', ruta: '/reportes/ventas' },
+      { etiqueta: 'Top de estudios' },
+      { etiqueta: 'Pacientes atendidos' },
+      { etiqueta: 'Sucursales' },
+      { etiqueta: 'Médicos remitentes' }
+    ]
   }
 ]
 

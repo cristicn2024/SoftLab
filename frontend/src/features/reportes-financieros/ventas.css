@@ -1,0 +1,261 @@
+/* HU 9.1 · Ventas e ingresos. Usa las variables de layout.css (--sl-*). */
+
+.vt-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.vt-exportar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  padding-top: 12px;
+}
+
+.vt-boton {
+  min-width: 154px;
+  height: 36px;
+  padding: 0 20px;
+  border: 1px solid var(--sl-acento);
+  border-radius: 2px;
+  background: var(--sl-superficie);
+  color: var(--sl-acento);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vt-boton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.vt-boton:focus-visible,
+.vt-pestana:focus-visible,
+.vt-campo select:focus-visible,
+.vt-campo input:focus-visible {
+  outline: 2px solid var(--sl-acento);
+  outline-offset: 2px;
+}
+
+.vt-filtros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.vt-fechas {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: -8px;
+}
+
+.vt-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.vt-campo select,
+.vt-campo input {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--sl-linea);
+  border-radius: 2px;
+  background: var(--sl-superficie);
+  color: var(--sl-texto);
+  font: inherit;
+  font-size: 14px;
+}
+
+.vt-pestanas {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--sl-linea);
+}
+
+.vt-pestana {
+  padding: 6px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--sl-secundario);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.vt-activa {
+  border-bottom-color: var(--sl-acento);
+  color: var(--sl-acento);
+  font-weight: 600;
+}
+
+.vt-actualizando {
+  margin-left: auto;
+  padding-bottom: 6px;
+  color: var(--sl-secundario);
+  font-size: 12px;
+}
+
+.vt-tarjeta {
+  background: var(--sl-superficie);
+  border: 1px solid var(--sl-linea);
+  border-radius: 2px;
+}
+
+.vt-indicadores {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.vt-indicador {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 16px;
+}
+
+.vt-indicador span {
+  color: var(--sl-secundario);
+  font-size: 13px;
+}
+
+.vt-indicador b {
+  font-size: 23px;
+  font-weight: 600;
+}
+
+.vt-indicador small {
+  color: var(--sl-secundario);
+  font-size: 12px;
+}
+
+.vt-indicador .vt-sube {
+  color: var(--sl-acento);
+}
+
+.vt-indicador .vt-baja {
+  color: var(--sl-alerta);
+}
+
+.vt-grafica {
+  margin-bottom: 24px;
+  padding: 22px 20px 16px;
+}
+
+.vt-grafica h2 {
+  margin: 0 0 20px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.vt-barras {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 230px;
+  border-bottom: 1px solid var(--sl-linea);
+}
+
+.vt-columna {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vt-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 0;
+}
+
+.vt-monto {
+  margin-bottom: 4px;
+  color: var(--sl-secundario);
+  font: 11px 'IBM Plex Mono', monospace;
+  white-space: nowrap;
+}
+
+.vt-barra {
+  width: min(44px, 80%);
+  min-height: 1px;
+  background: var(--sl-acento);
+  border-radius: 2px 2px 0 0;
+}
+
+.vt-eje {
+  height: 0;
+  overflow: visible;
+  transform: translateY(12px);
+  color: var(--sl-secundario);
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.vt-grafica .vt-barras {
+  margin-bottom: 28px;
+}
+
+.vt-tabla-contenedor {
+  overflow-x: auto;
+}
+
+.vt-tabla {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.vt-tabla th {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--sl-linea);
+  color: var(--sl-secundario);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.vt-tabla th:first-child {
+  width: 55%;
+}
+
+.vt-tabla td {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--sl-linea);
+}
+
+.vt-tabla tfoot td {
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.vt-mono {
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.vt-nota {
+  margin: 14px 0 0;
+  color: var(--sl-secundario);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .vt-filtros,
+  .vt-indicadores {
+    grid-template-columns: 1fr;
+  }
+}

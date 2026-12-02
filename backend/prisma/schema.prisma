@@ -71,6 +71,7 @@ model Tenant {
 
   branches        Branch[]
   users           User[]
+  userStatusLogs  UserStatusLog[]
   patients        Patient[]
   tests           TestCatalog[]
   orders          Order[]
@@ -126,6 +127,13 @@ model User {
   role         UserRole
   createdAt    DateTime @default(now()) @map("created_at")
 
+  // HU 7.6 · Desactivación de usuarios: la cuenta nunca se borra, solo se bloquea.
+  isActive           Boolean   @default(true) @map("is_active")
+  deactivatedAt      DateTime? @map("deactivated_at")
+  deactivatedBy      String?   @map("deactivated_by") @db.VarChar(150)
+  deactivationReason String?   @map("deactivation_reason") @db.VarChar(255)
+  lastLoginAt        DateTime? @map("last_login_at")
+
   tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch          Branch?      @relation(fields: [branchId], references: [id], onDelete: SetNull)
   validatedResults TestResult[]
@@ -137,6 +145,7 @@ model User {
   instructionDeliveries    InstructionDelivery[]
   criticalNotifications    CriticalNotification[]
   studyAdmissionExceptions StudyAdmissionException[]
+  statusLogs               UserStatusLog[]
 
   @@index([branchId], map: "users_branch_id_fkey")
   @@index([tenantId], map: "users_tenant_id_fkey")
@@ -729,4 +738,22 @@ model ShipmentOrder {
   @@index([testId])
   @@index([externalLabId])
   @@map("shipment_orders")
+}
+
+// HU 7.6 · Bitácora de altas y bajas de cuentas (quién, cuándo y por qué).
+model UserStatusLog {
+  id              Int      @id @default(autoincrement())
+  tenantId        Int      @map("tenant_id")
+  userId          Int      @map("user_id")
+  action          String   @db.VarChar(20)
+  reason          String   @db.VarChar(255)
+  performedById   Int?     @map("performed_by_id")
+  performedByName String   @map("performed_by_name") @db.VarChar(150)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, userId])
+  @@map("user_status_logs")
 }

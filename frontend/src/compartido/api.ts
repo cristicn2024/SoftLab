@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { conectarSesion } from './sesionHttp'
 
 const URL_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
 const ID_LABORATORIO = import.meta.env.VITE_TENANT_ID ?? '1'
@@ -10,6 +11,8 @@ export const api = axios.create({
     'x-tenant-id': ID_LABORATORIO,
   },
 })
+
+conectarSesion(api)
 
 type CuerpoDeError = { error?: string | { tipo?: string; mensaje?: string } }
 

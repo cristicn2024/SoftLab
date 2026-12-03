@@ -37,3 +37,34 @@ export class ResultAlreadyCapturedError extends ReglaDeNegocioError {
     super('Alguien más ya capturó uno de estos resultados. Actualiza la lista de trabajo.');
   }
 }
+
+// HU 7.4 CA3 · Modificación de un resultado ya guardado.
+export class ResultNotFoundError extends NoEncontradoError {
+  constructor(resultId: number) {
+    super(`El resultado ${resultId} no existe en esta orden.`);
+  }
+}
+
+export class UnchangedResultError extends DatoInvalidoError {
+  constructor(parameterName: string) {
+    super(`${parameterName}: el valor es igual al guardado, no hay cambio que registrar.`);
+  }
+}
+
+export class InvalidReasonError extends DatoInvalidoError {
+  constructor() {
+    super('El motivo del cambio admite máximo 255 caracteres.');
+  }
+}
+
+export class ResultLockedError extends ReglaDeNegocioError {
+  constructor() {
+    super('No se pueden cambiar resultados de un informe emitido.');
+  }
+}
+
+export class ResultChangedError extends ReglaDeNegocioError {
+  constructor() {
+    super('Alguien más modificó este resultado mientras lo editabas. Recarga la orden.');
+  }
+}

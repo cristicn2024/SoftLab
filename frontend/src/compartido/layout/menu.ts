@@ -46,7 +46,7 @@ export const MENU: ElementoMenu[] = [
     subelementos: [
       { etiqueta: 'Usuarios', ruta: '/administracion/usuarios' },
       { etiqueta: 'Roles y permisos', ruta: '/administracion/roles' },
-      { etiqueta: 'Bitácora de auditoría' }
+      { etiqueta: 'Bitácora de auditoría', ruta: '/administracion/bitacora' }
     ]
   },
   {

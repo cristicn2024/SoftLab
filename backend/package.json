@@ -15,7 +15,8 @@
     "db:preparar": "node scripts/preparar-bd.cjs",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:ventas": "tsx prisma/seed-ventas.ts",
-    "db:reset": "prisma db push --force-reset --skip-generate && tsx prisma/seed.ts"
+    "db:reset": "prisma db push --force-reset --skip-generate && tsx prisma/auditoria-inviolable.ts && tsx prisma/seed.ts",
+    "db:proteger-bitacora": "tsx prisma/auditoria-inviolable.ts"
   },
   "keywords": [],
   "author": "",

@@ -105,6 +105,8 @@ Las tablas físicas usan los nombres `@@map` indicados en `backend/prisma/schema
 | `Role` / `roles` | Rol personalizado por tenant: nombre visible, nombre normalizado único, bandera `isSystem` y fechas. Se relaciona con usuarios asignados, permisos y auditoría. |
 | `RolePermission` / `role_permissions` | Tabla puente con clave compuesta `(roleId, permissionKey)`; la clave debe pertenecer al catálogo estático de siete submódulos. |
 | `RoleAudit` / `role_audit` | Bitácora inmutable de creación/edición de roles con usuario, acción, JSON anterior/nuevo y fecha. Solo se inserta y se consulta. |
+| `AuditLog` / `audit_logs` | HU 7.4 · Bitácora de auditoría inviolable: usuario (id, nombre y rol), sucursal (id y nombre), módulo, acción, entidad, orden/folio, resumen, estado anterior y nuevo (JSON canónico), hora exacta (`DATETIME(3)`), secuencia por tenant y hash SHA-256 encadenado con el registro anterior. Sin relaciones en cascada: borrar un tenant, orden o usuario no borra su historial. Los triggers `audit_logs_sin_update` y `audit_logs_sin_delete` rechazan cualquier UPDATE o DELETE. |
+| `AuditChainHead` / `audit_chain_heads` | HU 7.4 · Último eslabón (secuencia y hash) de la cadena de cada tenant. Se bloquea con `FOR UPDATE` al registrar para que dos transacciones no encadenen sobre el mismo hash, y permite detectar registros truncados al final. |
 
 ## Enums
 
@@ -141,8 +143,9 @@ El proyecto mantiene `backend/prisma/migrations`, aunque su script de preparaci�
 
 | Comando en `backend/` | Comportamiento definido |
 |---|---|
-| `npm run db:preparar` | `scripts/preparar-bd.cjs`: crea `.env` desde `.env.example` si falta, genera cliente, reintenta `prisma db push --skip-generate` y llama al seed con `--si-vacia`. Es `predev`, así que corre antes de `npm run dev`. |
+| `npm run db:preparar` | `scripts/preparar-bd.cjs`: crea `.env` desde `.env.example` si falta, genera cliente, reintenta `prisma db push --skip-generate`, instala los triggers que protegen `audit_logs` (HU 7.4) y llama al seed con `--si-vacia`. Es `predev`, así que corre antes de `npm run dev`. |
 | `npm run db:seed` | Ejecuta `prisma/seed.ts` sin el flag de “solo vacía”. `sembrarDemo` elimina y recrea el tenant demo encontrado por nombre/subdominio; no ejecutarlo contra datos reales. |
-| `npm run db:reset` | Ejecuta `prisma db push --force-reset` y luego seed. El reset afecta a toda la base configurada. |
+| `npm run db:reset` | Ejecuta `prisma db push --force-reset`, reinstala los triggers de la bitácora y luego seed. El reset afecta a toda la base configurada (incluida la bitácora de auditoría). |
+| `npm run db:proteger-bitacora` | `prisma/auditoria-inviolable.ts`: (re)instala los triggers que impiden UPDATE y DELETE sobre `audit_logs`. Usa `mysql2` porque `CREATE TRIGGER` no se admite como sentencia preparada. El usuario de `DATABASE_URL` necesita el privilegio `TRIGGER` (con binlog activo, también `SUPER` o `log_bin_trust_function_creators=1`). |
 
 `seed.ts --si-vacia` comprueba si existe al menos un tenant y omite seed en ese caso. Los datos demo se construyen en `backend/prisma/seeds/demo.ts`, `demo-ordenes.ts` y `demo-catalogo.ts` e incluyen sucursales, usuarios, pacientes, catálogo/rangos, órdenes, pagos, plantilla y cortes. El README indica que hay 21 órdenes; los IDs no son estables.

@@ -23,6 +23,7 @@ const PaginaNuevoUsuario = lazy(() => import('./features/usuarios/PaginaNuevoUsu
 const PaginaDesactivarUsuario = lazy(() => import('./features/usuarios/PaginaDesactivarUsuario'))
 const PaginaInicioSesion = lazy(() => import('./features/usuarios/PaginaInicioSesion'))
 const PaginaVentas = lazy(() => import('./features/reportes-financieros/PaginaVentas'))
+const PaginaBitacora = lazy(() => import('./features/auditoria/PaginaBitacora'))
 
 export default function App() {
   return (
@@ -50,6 +51,7 @@ export default function App() {
               <Route path="administracion/usuarios/nuevo" element={<PaginaNuevoUsuario />} />
               <Route path="administracion/usuarios/:idUsuario/desactivar" element={<PaginaDesactivarUsuario />} />
               <Route path="reportes/ventas" element={<PaginaVentas />} />
+              <Route path="administracion/bitacora" element={<PaginaBitacora />} />
             </Route>
             <Route path="login" element={<PaginaInicioSesion />} />
             <Route path="corte-caja" element={<Navigate to="/ordenes/corte-caja" replace />} />

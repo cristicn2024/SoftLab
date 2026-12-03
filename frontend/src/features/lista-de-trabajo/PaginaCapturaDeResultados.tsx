@@ -8,7 +8,9 @@ import { horaDe, palabraSexo, tituloDeRango, unirConY } from '../../compartido/f
 import { MensajeError } from '../../compartido/MensajeError'
 import { ResultFlag } from '../../components/ResultFlag'
 import { banderaEnVivo, claveDe, esBanderaCritica, hayParametrosSinRango, NOTIFICACION_INICIAL, nombresDeEstudios } from './captura'
+import { ResultadosGuardados } from './ResultadosGuardados'
 import { RUTA_LISTA } from './rutas'
+import './lista-de-trabajo.css'
 import type { DestinatarioCritico, MedioDeContacto, OrdenDeLista } from './tipos'
 import { useCapturaDeResultados } from './useCapturaDeResultados'
 
@@ -25,7 +27,7 @@ function textoDeMuestra(orden: OrdenDeLista): string {
 }
 
 function CapturaDeOrden({ idOrden }: { idOrden: number }) {
-  const { recargarContexto, estado, valores, notificaciones, guardando, mensaje, aviso, cambiarValor, cambiarNotificacion, guardar } =
+  const { recargarContexto, recargarOrden, estado, valores, notificaciones, guardando, mensaje, aviso, cambiarValor, cambiarNotificacion, guardar } =
     useCapturaDeResultados(idOrden)
   const ubicacion = useLocation()
   const estadoDeNavegacion = ubicacion.state as { aviso?: string } | null
@@ -168,9 +170,9 @@ function CapturaDeOrden({ idOrden }: { idOrden: number }) {
         <Link className="outline" to={RUTA_LISTA}>
           Volver a la lista
         </Link>
-        <button type="button" className="outline" disabled>
+        <Link className="outline" to={`/administracion/bitacora?orden=${idOrden}`}>
           Bitácora del resultado
-        </button>
+        </Link>
       </div>
 
       {orden.referenceContext && <FormularioContextoReferencia orderId={idOrden} context={orden.referenceContext} locked={orden.capturedCount > 0} onSaved={recargarContexto} />}
@@ -213,6 +215,18 @@ function CapturaDeOrden({ idOrden }: { idOrden: number }) {
         </div>
       </div>
 
+      {pendientes.length === 0 && (
+        <div className="range-alert" role="status">
+          <b>CAPTURADA</b>
+          <div>
+            <strong>Esta orden ya no tiene parámetros pendientes.</strong>
+            <p>Puedes corregir un resultado guardado; el cambio queda registrado en la bitácora.</p>
+          </div>
+        </div>
+      )}
+
+      {pendientes.length > 0 && (
+      <>
       <div className="table-wrap">
         <table>
           <thead>
@@ -239,6 +253,12 @@ function CapturaDeOrden({ idOrden }: { idOrden: number }) {
         </button>
         <span>Enter avanza al siguiente parámetro.</span>
       </div>
+      </>
+      )}
+
+      {orden.captured !== undefined && orden.captured.length > 0 && (
+        <ResultadosGuardados idOrden={idOrden} resultados={orden.captured} onModificado={recargarOrden} />
+      )}
 
       {aviso !== null && <Aviso key={aviso.id} mensaje={aviso.texto} />}
       {aviso === null && estadoDeNavegacion?.aviso && <Aviso mensaje={estadoDeNavegacion.aviso} />}

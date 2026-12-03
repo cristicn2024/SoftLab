@@ -820,4 +820,46 @@ model UserStatusLog {
 
   @@index([tenantId, userId])
   @@map("user_status_logs")
+
+// HU 7.4 · Trazabilidad inviolable por usuario (Audit Trail).
+// La bitácora solo admite INSERT: los triggers de prisma/auditoria-inviolable.ts rechazan UPDATE y DELETE.
+// Cada registro guarda el hash del anterior (cadena por laboratorio) para detectar cualquier alteración.
+// No tiene relaciones con onDelete: Cascade a propósito: borrar un laboratorio, orden o usuario no borra su historial.
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  tenantId   Int      @map("tenant_id")
+  sequence   Int
+  userId     Int?     @map("user_id")
+  userName   String   @map("user_name") @db.VarChar(150)
+  userRole   String?  @map("user_role") @db.VarChar(20)
+  branchId   Int?     @map("branch_id")
+  branchName String?  @map("branch_name") @db.VarChar(100)
+  module     String   @db.VarChar(30)
+  action     String   @db.VarChar(60)
+  entity     String   @db.VarChar(40)
+  entityId   Int?     @map("entity_id")
+  orderId    Int?     @map("order_id")
+  folio      String?  @db.VarChar(40)
+  summary    String   @db.VarChar(500)
+  before     String?  @db.LongText
+  after      String?  @db.LongText
+  occurredAt DateTime @map("occurred_at") @db.DateTime(3)
+  prevHash   String   @map("prev_hash") @db.Char(64)
+  hash       String   @unique @db.Char(64)
+
+  @@unique([tenantId, sequence])
+  @@index([tenantId, occurredAt])
+  @@index([tenantId, userId])
+  @@index([tenantId, orderId])
+  @@map("audit_logs")
+}
+
+// Último eslabón de la cadena de auditoría de cada laboratorio. Se bloquea con FOR UPDATE al registrar,
+// así dos transacciones no pueden encadenar sobre el mismo hash, y permite detectar registros truncados.
+model AuditChainHead {
+  tenantId Int    @id @map("tenant_id")
+  sequence Int
+  lastHash String @map("last_hash") @db.Char(64)
+
+  @@map("audit_chain_heads")
 }

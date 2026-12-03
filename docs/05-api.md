@@ -8,7 +8,7 @@ Este documento resume la API HTTP que declaran los controllers NestJS. Los cuerp
 - Swagger: configuración en `backend/src/configurar-app.ts`, ruta `docs`.
 - Tipo común: JSON. Excepciones: PDF (`application/pdf`) y exportación CSV (`text/csv; charset=utf-8`).
 - Todos los endpoints privados requieren `x-tenant-id` entero positivo. El guard lo obtiene de headers (`backend/src/auth/guards/sesion-por-encabezados.guard.ts`).
-- `x-user-id`, `x-user-name` y `x-user-role` son opcionales en la sesión construida por el guard; operaciones administrativas dependen de `x-user-role`. Estos encabezados no se autentican.
+- `x-user-id`, `x-user-name`, `x-user-role` y `x-branch-id` son opcionales en la sesión construida por el guard; operaciones administrativas dependen de `x-user-role`. Estos encabezados no se autentican. La bitácora de auditoría (HU 7.4) confirma el usuario contra la tabla `users` (por id o, si falta, por nombre) y toma la sucursal de `x-branch-id`, de la sucursal asignada al usuario o de la del registro afectado, en ese orden.
 - No hay prefijo de versión `/v1`.
 - Errores Nest/dominio se serializan como `{ error: { statusCode, tipo, mensaje }, meta: { ruta, timestamp } }`. Errores de dominio mapean 404, 403, 422 o 409 (`backend/src/comun/filtros/dominio.filter.ts`). Algunos endpoints tienen respuesta de error propia, indicadas abajo.
 
@@ -49,7 +49,18 @@ Controller: `backend/src/modules/worklist/worklist.controller.ts`.
 | `GET /api/worklist/orders/:orderId` | Obtiene captura de una orden. | Path `orderId` entero positivo. | `200 WorklistOrder` con información de paciente/muestra, contadores y parámetros pendientes. | 400 por ID/tenant; 404 si no existe en tenant o no tiene muestra recibida. Sin rol mínimo explícito. |
 | `POST /api/worklist/orders/:orderId/results` | Valida y persiste una o más capturas. | `{ results: [{ orderItemId: integer, parameterId: integer, value: string }] }`. | `201 { saved: [{ orderItemId, parameterId, value, flag }] }`. | 400 por forma/ID/tenant; 404 orden; 409 parámetro no pendiente o conflicto de unicidad; 422 valor inválido/vacío/crítico. Los valores críticos `HH`/`LL` no se guardan. Sin rol mínimo explícito. |
 
-La selección de rango usa sexo/edad y la lógica está en `backend/src/modules/worklist/dominio/worklist.rules.ts`. El endpoint requiere muestra con estado `received` en el repositorio.
+| `PUT /api/worklist/orders/:orderId/results/:resultId` | HU 7.4 CA3: corrige un resultado ya guardado y lo registra en la bitácora de auditoría (usuario, hora, sucursal, valor anterior y nuevo) en la misma transacción. | `{ value: string, reason?: string (máx. 255), notification?: { recipient, recipientName, contactMethod } }`. La notificación es obligatoria si el nuevo valor es crítico. | `200 { resultId, value, flag }`. | 400 forma/ID/tenant; 404 resultado de otra orden o tenant; 409 informe ya emitido o alguien más cambió el valor; 422 valor inválido, igual al guardado o crítico sin notificación. Sin rol mínimo explícito. |
+
+La selección de rango usa sexo/edad y la lógica está en `backend/src/modules/worklist/dominio/worklist.rules.ts`. El endpoint requiere muestra con estado `received` en el repositorio. Desde HU 7.4, `GET /api/worklist/orders/:orderId` también devuelve `captured[]` con los resultados guardados (`resultId`, valor, bandera, rango y regla con la que se capturaron), y cada captura de `POST .../results` queda en la bitácora de auditoría.
+
+## Bitácora de auditoría (HU 7.4)
+
+Controller: `backend/src/modules/auditoria/auditoria.controller.ts`. Solo hay rutas de lectura: no existe forma de modificar ni borrar registros desde la API.
+
+| Método y ruta | Descripción | Parámetros/cuerpo | Respuesta correcta | Errores / acceso |
+|---|---|---|---|---|
+| `GET /api/auditoria` | Lista las acciones registradas del tenant, la más reciente primero, 25 por página. | Query opcional: `usuario`, `sucursal` (nombre), `modulo` (`cobro`\|`resultados`), `orden` (id), `desde`/`hasta` (`AAAA-MM-DD`), `pagina`. | `200 { registros: [{ fecha, usuario, cuenta, rol, sucursal, modulo, accion, ordenId, folio, resumen, antes, despues, cambios: [{ campo, antes, despues }], hash }], total, pagina, paginas, usuarios, sucursales }`. `cuenta` es la parte local del correo del usuario (solo para mostrar; no entra en el hash). La pantalla exporta a PDF pidiendo todas las páginas del filtro. | 400 sin tenant; 403 si `x-user-role` no es admin; 422 filtro inválido. |
+| `GET /api/auditoria/integridad` | Recorre la cadena de hashes del tenant y revisa que los triggers de protección existan. | Sin parámetros. | `200 { integra, totalRegistros, protegidaEnBaseDeDatos, ultimoHash, problema: { secuencia, motivo } \| null, verificadaEn }`. | 400 sin tenant; 403 si no es admin. |
 
 ## Cobro
 

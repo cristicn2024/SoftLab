@@ -53,6 +53,13 @@ export function useCapturaDeResultados(idOrden: number) {
     setNotificaciones({})
   }
 
+  /** HU 7.4: tras corregir un resultado guardado se recarga la orden sin perder lo que se está capturando. */
+  async function recargarOrden(texto: string) {
+    const orden = await obtenerOrden(idOrden)
+    setEstado({ cargando: false, orden, error: '' })
+    setAviso({ id: Date.now(), texto })
+  }
+
   function cambiarValor(clave: string, texto: string) {
     setValores({ ...valores, [clave]: texto })
     if (mensaje !== '') setMensaje('')
@@ -119,6 +126,7 @@ export function useCapturaDeResultados(idOrden: number) {
 
   return {
     recargarContexto,
+    recargarOrden,
     estado,
     valores,
     notificaciones,

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { SESION } from './sesion'
 import { conectarSesion } from './sesionHttp'
 
 const URL_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
@@ -9,6 +10,10 @@ export const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
     'x-tenant-id': ID_LABORATORIO,
+    // HU 7.4: toda acción viaja con el usuario para la bitácora de auditoría.
+    // Se codifican porque los encabezados no aceptan bien acentos.
+    'x-user-name': encodeURIComponent(SESION.usuario),
+    'x-user-role': encodeURIComponent(SESION.rol),
   },
 })
 

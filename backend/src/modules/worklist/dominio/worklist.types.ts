@@ -30,12 +30,23 @@ export type ParameterRecord = {
   ranges: RangeRecord[];
 };
 
+/** Resultado ya guardado en la base (HU 7.4: se puede modificar y queda en la bitácora). */
+export type CapturedRecord = {
+  id: number;
+  parameterId: number;
+  value: string | null;
+  flag: string | null;
+  referenceSnapshot: string | null;
+  createdAt: Date;
+};
+
 export type ItemRecord = {
   id: number;
   testName: string;
   externalLab: string | null;
   parameters: ParameterRecord[];
   capturedParameterIds: number[];
+  results?: CapturedRecord[];
 };
 
 export type SampleRecord = {
@@ -103,6 +114,22 @@ export type WorklistOrder = {
     ageYears: number;
   };
   pending: PendingParameter[];
+  captured: CapturedResult[];
+};
+
+/** HU 7.4 · Resultado guardado que se muestra en la captura y se puede modificar. */
+export type CapturedResult = {
+  resultId: number;
+  orderItemId: number;
+  parameterId: number;
+  testName: string;
+  parameterName: string;
+  unit: string | null;
+  value: string;
+  flag: string | null;
+  rangeText: string | null;
+  rule: RangeRule | null;
+  capturedAt: Date;
 };
 
 export type Worklist = {
@@ -136,6 +163,35 @@ export type SaveEntry = Omit<ResultEntry, 'notification'> & {
   flag: Flag;
   referenceSnapshot?: string;
   notification?: CriticalNotificationSave;
+  /** HU 7.4: nombres para que la bitácora diga qué se capturó. */
+  testName?: string;
+  parameterName?: string;
+};
+
+/** HU 7.4 CA3 · Lo que manda el usuario para corregir un resultado ya guardado. */
+export type ResultUpdateInput = {
+  value: string;
+  reason?: string;
+  notification?: CriticalNotificationInput;
+};
+
+/** HU 7.4 CA3 · Cambio ya validado que el repositorio aplica y registra en la bitácora. */
+export type ResultChange = {
+  resultId: number;
+  /** Valor que vio el usuario; si en la base ya es otro, alguien más lo cambió. */
+  expectedValue: string;
+  value: string;
+  flag: Flag;
+  notification?: CriticalNotificationSave;
+  reason: string | null;
+  testName: string;
+  parameterName: string;
+};
+
+export type UpdatedResult = {
+  resultId: number;
+  value: string;
+  flag: Flag;
 };
 
 export type SavedResult = {

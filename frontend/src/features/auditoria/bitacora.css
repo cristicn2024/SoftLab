@@ -1,0 +1,172 @@
+/* HU 7.4 · Bitácora de auditoría. Reutiliza los tokens de color de index.css. */
+
+.bt-integridad {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--muted);
+  padding: 16px;
+  margin-bottom: 24px;
+}
+
+.bt-integridad > b {
+  font: 700 11px var(--mono);
+  white-space: nowrap;
+  min-width: 108px;
+}
+
+.bt-integridad > div {
+  flex: 1;
+}
+
+.bt-integridad strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.bt-integridad p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+
+.bt-integridad.ok {
+  border-color: var(--green);
+}
+
+.bt-integridad.ok > b {
+  color: var(--green);
+}
+
+.bt-integridad.alerta {
+  border-color: var(--amber);
+}
+
+.bt-integridad.alerta > b {
+  color: var(--amber);
+}
+
+.bt-integridad.critica {
+  border-color: #96241e;
+  background: #fff5f3;
+}
+
+.bt-integridad.critica > b {
+  color: var(--red);
+}
+
+.bt-encabezado {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.bt-exportar {
+  min-width: 166px;
+  height: 40px;
+  margin-top: 4px;
+  font-weight: 500;
+  background: var(--paper);
+}
+
+.bt-filtros {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+  margin-bottom: 32px;
+}
+
+.bt-filtros label {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+  color: #1d2425;
+}
+
+.bt-filtros select {
+  height: 44px;
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 0 12px;
+  color: #202727;
+  font-size: 15px;
+  outline-color: var(--green);
+}
+
+@media (max-width: 900px) {
+  .bt-filtros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.bt-chip {
+  margin: -12px 0 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--green);
+  border-radius: 2px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bt-chip button {
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.bt-tabla-wrap {
+  box-shadow: 0 1px 2px #0000000d;
+}
+
+.bt-tabla th {
+  font-size: 15px;
+  font-weight: 500;
+  color: #4b5351;
+  height: 46px;
+}
+
+.bt-tabla td {
+  height: 58px;
+  font-size: 15px;
+  color: #1d2425;
+}
+
+.bt-tabla td.mono {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.bt-vacio {
+  text-align: center;
+  color: var(--muted);
+  padding: 32px 20px;
+}
+
+.bt-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.bt-paginacion {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}

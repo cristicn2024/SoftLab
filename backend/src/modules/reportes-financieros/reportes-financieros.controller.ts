@@ -1,7 +1,8 @@
 import { Controller, Get, Inject, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { Roles } from '../../auth/decoradores/roles.decorator';
+import { Permiso } from '../../auth/decoradores/permiso.decorator';
+import { PERMISO } from '../../auth/permisos';
 import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
 import type { Sesion } from '../../auth/dominio/sesion';
 import { ReportesFinancierosService } from './dominio/reportes-financieros.service';
@@ -23,7 +24,7 @@ function aConsulta(sesion: Sesion, dto: ConsultaFinancieraDto): ConsultaFinancie
 
 /** HU 9.1 · Reportes financieros y de ventas (Dueño o Administrador). */
 @ApiTags('reportes-financieros')
-@Roles('admin')
+@Permiso(PERMISO.reportes)
 @Controller('reports/finance')
 export class ReportesFinancierosController {
   constructor(

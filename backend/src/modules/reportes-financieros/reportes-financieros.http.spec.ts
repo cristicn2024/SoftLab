@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { configurarApp } from '../../configurar-app';
+import { configurarApp } from '../../__tests__/sesion-de-prueba';
 import { escenarioDeVentas } from './dominio/reportes-financieros.escenarios';
 import type { ReporteFinanciero } from './dominio/reportes-financieros.types';
 import { ExportadorReporteFinanciero } from './infra/exportador-reporte';

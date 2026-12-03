@@ -1,9 +1,10 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaCobro from '../PaginaCobro';
 import { cancelarPago, obtenerCobro, registrarPagos } from '../cobroApi';
 import type { CobroOrden } from '../datosCobro';
+import { renderConUsuario } from '../../../test/usuario';
 
 vi.mock('../cobroApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../cobroApi')>();
@@ -55,7 +56,7 @@ function pago(overrides: Partial<CobroOrden['pagos'][number]> = {}): CobroOrden[
 }
 
 function renderPage() {
-  return render(
+  return renderConUsuario(
     <MemoryRouter initialEntries={['/ordenes/cobro?orden=42']}>
       <PaginaCobro />
     </MemoryRouter>,

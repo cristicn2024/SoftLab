@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaEntrega from '../PaginaEntrega';
 import { api } from '../../../services/api';
+import { renderConUsuario } from '../../../test/usuario';
 
 vi.mock('../../../services/api');
 
@@ -11,7 +12,7 @@ function pdfBlob() {
 }
 
 function renderPage() {
-  return render(
+  return renderConUsuario(
     <MemoryRouter initialEntries={['/entrega?orden=42']}>
       <PaginaEntrega />
     </MemoryRouter>,

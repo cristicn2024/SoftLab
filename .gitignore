@@ -1,3 +1,5 @@
 node_modules/
 dist/
 .env
+# Configuración local de Claude Code (arranque en la máquina de cada quien)
+.claude/

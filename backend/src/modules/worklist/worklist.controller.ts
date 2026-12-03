@@ -1,3 +1,5 @@
+import { EnSucursal, Permiso } from '../../auth/decoradores/permiso.decorator';
+import { PERMISO } from '../../auth/permisos';
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
 import type { Sesion } from '../../auth/dominio/sesion';
@@ -10,15 +12,17 @@ import { WorklistService } from './dominio/worklist.service';
 const ID_ORDEN_INVALIDO = 'El id de la orden no es válido.';
 const ID_RESULTADO_INVALIDO = 'El id del resultado no es válido.';
 
+@Permiso(PERMISO.captura, PERMISO.validacion)
 @Controller('worklist')
 export class WorklistController {
   constructor(private readonly servicio: WorklistService) {}
 
   @Get()
   listar(@UsuarioActual() sesion: Sesion) {
-    return this.servicio.getWorklist(sesion.tenantId);
+    return this.servicio.getWorklist(sesion.tenantId, new Date(), sesion.sucursalId);
   }
 
+  @EnSucursal('order', 'orderId')
   @Get('orders/:orderId')
   buscar(
     @UsuarioActual() sesion: Sesion,
@@ -27,6 +31,7 @@ export class WorklistController {
     return this.servicio.getOrder(sesion.tenantId, orderId);
   }
 
+  @EnSucursal('order', 'orderId')
   @Post('orders/:orderId/results')
   @HttpCode(201)
   async guardar(
@@ -46,6 +51,7 @@ export class WorklistController {
   }
 
   // HU 7.4 CA3: corregir un resultado ya guardado; el cambio queda en la bitácora inviolable.
+  @EnSucursal('order', 'orderId')
   @Put('orders/:orderId/results/:resultId')
   modificar(
     @UsuarioActual() sesion: Sesion,

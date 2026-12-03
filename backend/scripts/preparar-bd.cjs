@@ -53,6 +53,7 @@ if (!correr('npx tsx prisma/auditoria-inviolable.ts')) {
   console.error('No se pudo proteger la bitácora de auditoría. El usuario de DATABASE_URL necesita el privilegio TRIGGER (con binlog activo, también SUPER o log_bin_trust_function_creators=1).');
   process.exit(1);
 }
+if (!correr('npx tsx prisma/actualizar-accesos.ts')) process.exit(1);
 
 if (!correr('npx tsx prisma/seed.ts --si-vacia')) {
   process.exit(1);

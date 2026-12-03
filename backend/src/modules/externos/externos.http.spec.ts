@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { configurarApp } from '../../configurar-app';
+import { configurarApp } from '../../__tests__/sesion-de-prueba';
 import { estudio, FakeExternosRepository } from './dominio/externos.escenarios';
 import { ExternosModule } from './externos.module';
 import { EXTERNOS_REPOSITORY } from './externos.tokens';

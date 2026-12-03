@@ -2,6 +2,8 @@ import { ReferenciasModule } from './modules/referencias/referencias.module';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module';
 import { CatalogoModule } from './modules/catalogo/catalogo.module';
 import { ExternosModule } from './modules/externos/externos.module';
+import { AuthModule } from './auth/auth.module';
+import { AccesosModule } from './modules/accesos/accesos.module';
 import { Module } from '@nestjs/common';
 import { HealthModule } from './health/health.module';
 import { CorteCajaModule } from './modules/corte-caja/corte-caja.module';
@@ -16,7 +18,7 @@ import { ReportesFinancierosModule } from './modules/reportes-financieros/report
 import { UsuariosModule } from './modules/usuarios/usuarios.module';
 
 @Module({
-  imports: [ReferenciasModule, AuditoriaModule, CatalogoModule, ExternosModule, PrismaModule, HealthModule, WorklistModule, CobroModule, PlantillasModule, ReportesModule, OrdenesModule, CorteCajaModule, RolesModule, UsuariosModule, ReportesFinancierosModule],
+  imports: [AuthModule, AccesosModule, ReferenciasModule, AuditoriaModule, CatalogoModule, ExternosModule, PrismaModule, HealthModule, WorklistModule, CobroModule, PlantillasModule, ReportesModule, OrdenesModule, CorteCajaModule, RolesModule, UsuariosModule, ReportesFinancierosModule],
 })
 export class AppModule {}
 

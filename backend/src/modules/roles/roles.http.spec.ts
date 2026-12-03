@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { configurarApp } from '../../configurar-app';
+import { configurarApp } from '../../__tests__/sesion-de-prueba';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PERMISO_ADMINISTRACION } from './dominio/roles.catalogo';
 import type { RolesRepository } from './dominio/roles.repository';

@@ -110,7 +110,7 @@ La emisión requiere una plantilla predeterminada, coordina cambios con transacc
 
 ## Roles y permisos (HU 7.1)
 
-Controller: `backend/src/modules/roles/roles.controller.ts`. La gestión completa exige `x-user-role=admin`.
+Controller: `backend/src/modules/roles/roles.controller.ts`. La gestión completa exige sesión (HU 7.5) con el permiso `administracion.usuarios_roles`.
 
 | Método y ruta | Descripción | Parámetros/cuerpo | Respuesta correcta | Errores / acceso |
 |---|---|---|---|---|
@@ -122,7 +122,7 @@ Controller: `backend/src/modules/roles/roles.controller.ts`. La gestión complet
 | `POST /api/roles` | Crea un rol personalizado. | `{ name: string, permissions: string[] }`. Nombre de 2 a 60 caracteres; al menos un permiso válido. | `201 Rol & { message, affectedUsers }`. `userCount` inicia en `0`. | 400 nombre vacío/corto, sin permisos o permiso inválido; 403 sin rol admin; 409 nombre duplicado (sin distinguir mayúsculas, acentos ni espacios). |
 | `PUT /api/roles/:id` | Edita nombre y/o permisos y propaga el cambio a los usuarios asignados. | Path `id`; body igual que `POST`. | `200 Rol & { message, affectedUsers }`. | 400 validación/ID; 403 sin rol admin; 404 rol inexistente; 409 nombre duplicado o retiro del último permiso de administración del laboratorio. |
 
-Los permisos se resuelven desde `role_permissions` en cada consulta; actualizar un rol no reasigna usuarios. Cada `POST`/`PUT` inserta un registro inmutable en `role_audit`. Las claves de permiso disponibles son:
+Los permisos se resuelven desde `role_permissions` en cada consulta y son los mismos que revisa el `SesionGuard` del inicio de sesión (HU 7.5) en cada petición (`backend/src/auth/permisos.ts`); actualizar un rol no reasigna usuarios. Cada `POST`/`PUT` inserta un registro inmutable en `role_audit`. Las claves de permiso disponibles son:
 
 | Módulo | Submódulo | Clave |
 |---|---|---|
@@ -133,6 +133,17 @@ Los permisos se resuelven desde `role_permissions` en cada consulta; actualizar 
 | Resultados | Validación y firma | `resultados.validacion_firma` |
 | Administración | Usuarios y roles | `administracion.usuarios_roles` |
 | Reportes | Ventas y estadísticas | `reportes.ventas_estadisticas` |
+
+## Control de acceso multisucursal (HU 7.3)
+
+Controller: `backend/src/modules/accesos/accesos.controller.ts`. Ambos endpoints exigen sesión activa con el permiso `administracion.usuarios_roles`.
+
+| Método y ruta | Descripción | Parámetros/cuerpo | Respuesta correcta | Errores / acceso |
+|---|---|---|---|---|
+| `GET /api/accesos/sucursales` | Lista las sucursales del laboratorio y, por empleado, en cuáles puede iniciar sesión y registrar datos. | Sin parámetros. | `200 { sucursales: [{id,name}], empleados: [{ id, nombre, correo, rol, activo, principalId, sucursalIds }] }`. | 401 sin sesión; 403 sin permiso `administracion.usuarios_roles`. |
+| `PUT /api/accesos/usuarios/:id/sucursales` | Reemplaza las sucursales permitidas de un empleado. | Path `id` positivo; JSON `{ sucursalIds: number[], principalId?: number \| null }`. Lista vacía retira todo acceso. Sin `principalId` se conserva la principal actual si sigue permitida; si no, la primera de la lista. | `200` empleado actualizado (misma forma que en el listado). | 400 ID inválido; 404 empleado de otro laboratorio; 409 si el administrador intenta quitarse la sucursal de su sesión activa; 422 forma inválida, repetidas, principal fuera de la lista o sucursal de otro laboratorio. |
+
+Las sucursales permitidas se guardan en `users.branch_id` (principal) y `user_branches` (adicionales). El inicio de sesión (HU 7.5) solo ofrece esas sucursales y rechaza cuentas sin ninguna; el guard de sesión las vuelve a comprobar en cada petición, así que retirar una sucursal invalida de inmediato las sesiones abiertas en ella.
 
 ## Convenciones de error
 

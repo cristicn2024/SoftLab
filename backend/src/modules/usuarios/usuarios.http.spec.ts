@@ -1,22 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
-import { Controller, Get } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { configurarApp } from '../../configurar-app';
-import { CLAVE_DE_PRUEBA, escenarioBase, FakeUsuariosRepository } from './dominio/usuarios.escenarios';
+import { configurarApp } from '../../__tests__/sesion-de-prueba';
+import { verificarClave } from '../../auth/claves';
+import { escenarioBase, FakeUsuariosRepository } from './dominio/usuarios.escenarios';
 import { UsuariosModule } from './usuarios.module';
 import { USUARIOS_REPOSITORY } from './usuarios.tokens';
 
 const ADMIN = { 'x-tenant-id': '1', 'x-user-role': 'Administradora', 'x-user-name': 'Laura%20M%C3%A9ndez', 'x-user-id': '1' };
-
-/** Ruta cualquiera del sistema para comprobar que el bloqueo aplica en todas. */
-@Controller('ping')
-class PingController {
-  @Get()
-  ping() {
-    return { ok: true };
-  }
-}
 
 describe('API de usuarios (HU 7.6)', () => {
   let app: INestApplication;
@@ -24,7 +15,7 @@ describe('API de usuarios (HU 7.6)', () => {
 
   beforeEach(async () => {
     repositorio = escenarioBase();
-    const modulo = await Test.createTestingModule({ imports: [UsuariosModule], controllers: [PingController] })
+    const modulo = await Test.createTestingModule({ imports: [UsuariosModule] })
       .overrideProvider(USUARIOS_REPOSITORY)
       .useValue(repositorio)
       .compile();
@@ -48,28 +39,15 @@ describe('API de usuarios (HU 7.6)', () => {
     expect(lista.body.activos).toBe(3);
   });
 
-  it('CA 1: desactivar bloquea el inicio de sesión y la sesión abierta de inmediato', async () => {
-    const server = app.getHttpServer();
-    const login = { usuario: 'pablo.rios', clave: CLAVE_DE_PRUEBA };
-    expect((await request(server).post('/api/auth/login').set({ 'x-tenant-id': '1' }).send(login)).status).toBe(200);
-    const sesionDePablo = { 'x-tenant-id': '1', 'x-user-id': '3', 'x-user-role': 'receptionist' };
-    expect((await request(server).get('/api/ping').set(sesionDePablo)).status).toBe(200);
-
-    const respuesta = await request(server)
+  it('CA 1: desactivar deja la cuenta inactiva (el SesionGuard de la HU 7.5 corta sus sesiones)', async () => {
+    const respuesta = await request(app.getHttpServer())
       .post('/api/users/3/deactivate')
       .set(ADMIN)
       .send({ reason: 'Dejó de laborar en el laboratorio' });
     expect(respuesta.status).toBe(200);
     expect(respuesta.body.isActive).toBe(false);
     expect(respuesta.body.accionesRegistradas).toBe(1284);
-
-    const bloqueado = await request(server).post('/api/auth/login').set({ 'x-tenant-id': '1' }).send(login);
-    expect(bloqueado.status).toBe(403);
-    expect(bloqueado.body.error.tipo).toBe('CuentaDesactivadaError');
-
-    const sesionCortada = await request(server).get('/api/ping').set(sesionDePablo);
-    expect(sesionCortada.status).toBe(403);
-    expect(sesionCortada.body.error.tipo).toBe('CuentaDesactivadaError');
+    expect(repositorio.cuentas.find((cuenta) => cuenta.id === 3)?.isActive).toBe(false);
   });
 
   it('valida motivo y reglas de negocio', async () => {
@@ -79,15 +57,6 @@ describe('API de usuarios (HU 7.6)', () => {
     expect((await request(server).post('/api/users/1/deactivate').set(ADMIN).send({ reason: 'x' })).status).toBe(409);
     expect((await request(server).post('/api/users/99/deactivate').set(ADMIN).send({ reason: 'x' })).status).toBe(404);
     expect((await request(server).post('/api/users/abc/deactivate').set(ADMIN).send({ reason: 'x' })).status).toBe(400);
-  });
-
-  it('rechaza credenciales incorrectas con un mensaje genérico', async () => {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/auth/login')
-      .set({ 'x-tenant-id': '1' })
-      .send({ usuario: 'pablo.rios', clave: 'incorrecta' });
-    expect(respuesta.status).toBe(403);
-    expect(respuesta.body.error.mensaje).toBe('Usuario o contraseña incorrectos');
   });
 
   describe('alta de usuarios (HU 7.2)', () => {
@@ -100,12 +69,9 @@ describe('API de usuarios (HU 7.6)', () => {
       expect(creada.body).toMatchObject({ username: 'mariana.torres', roleName: 'Cajero', branchName: 'Clínica Central', isActive: true });
       expect(creada.body.passwordHash).toBeUndefined();
 
-      const sesion = await request(server)
-        .post('/api/auth/login')
-        .set({ 'x-tenant-id': '1' })
-        .send({ usuario: 'mariana.torres', clave: NUEVO.clave });
-      expect(sesion.status).toBe(200);
-      expect(sesion.body.nombre).toBe('Mariana Torres Soto');
+      // El inicio de sesión de la HU 7.5 acepta el hash con el que se guardó la cuenta.
+      const guardada = repositorio.cuentas.at(-1)!;
+      expect(await verificarClave(NUEVO.clave, guardada.passwordHash)).toBe(true);
     });
 
     it('solo el administrador puede crear cuentas', async () => {

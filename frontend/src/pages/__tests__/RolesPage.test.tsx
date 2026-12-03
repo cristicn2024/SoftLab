@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RolesPage from '../RolesPage';
+import { SESION } from '../../compartido/sesion';
 import {
   actualizarRol,
   crearRol,
@@ -55,6 +56,8 @@ const catalogo: ModuloPermisos[] = [
 describe('HU 7.1 · pantalla de roles y permisos', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    // Desde la HU 7.5 SESION se llena al iniciar sesión; aquí se simula a la administradora.
+    SESION.rol = 'Administradora';
     vi.mocked(listarRoles).mockResolvedValue([rolQuimico]);
     vi.mocked(listarPermisos).mockResolvedValue(catalogo);
     vi.mocked(listarAuditoria).mockResolvedValue([]);

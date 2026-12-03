@@ -1,3 +1,5 @@
+import { Permiso } from '../../auth/decoradores/permiso.decorator';
+import { PERMISO } from '../../auth/permisos';
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
@@ -6,6 +8,7 @@ import { PlantillasService } from './dominio/plantillas.service';
 import { GuardarPlantillaDto } from './dto/guardar-plantilla.dto';
 
 @ApiTags('plantillas')
+@Permiso(PERMISO.validacion)
 @Controller('templates')
 export class PlantillasController {
   constructor(private readonly servicio: PlantillasService) {}

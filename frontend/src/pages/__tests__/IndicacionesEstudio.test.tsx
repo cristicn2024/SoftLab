@@ -1,8 +1,9 @@
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { screen, fireEvent, act, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 import { OrderCapturePage } from '../OrderCapturePage';
 import { api } from '../../services/api';
+import { renderConUsuario } from '../../test/usuario';
 
 vi.mock('../../services/api');
 
@@ -61,7 +62,7 @@ async function capturarOrden(previewData = preview()) {
     return Promise.resolve({ data: {} });
   });
 
-  render(<OrderCapturePage />);
+  renderConUsuario(<OrderCapturePage />);
 
   fireEvent.change(screen.getByPlaceholderText('Buscar por nombre o clave'), {
     target: { value: 'Ana' },

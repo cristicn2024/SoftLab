@@ -1,5 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { randomBytes, scryptSync } from 'node:crypto';
+import { hashClave } from '../../src/auth/claves';
+import { ROLES_DEMO, rolDemoParaUsuario } from './roles';
 import {
   buildLiveSummary,
   buildSnapshot,
@@ -22,70 +24,14 @@ import { CORTES_CERRADOS, MEDICOS, ORDENES, PACIENTES, USUARIOS } from './demo-o
 import type { OrdenDef, Sucursal } from './demo-ordenes';
 import { normalizarNombre } from '../../src/modules/roles/dominio/roles.rules';
 
-type Tx = Prisma.TransactionClient;
+import { CLAVE_DEMO, crearCuentasDeAcceso } from './acceso-demo';
 
-export const CLAVE_DEMO = 'softlab2026';
+type Tx = Prisma.TransactionClient;
 const NOMBRE_LABORATORIO = 'Laboratorio Santa Lucía';
 const SUBDOMINIO = 'central';
 const ID_PREFERIDO = 1;
 
 const METODOS: Record<string, string> = { cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' };
-
-interface RolDemo {
-  nombre: string;
-  sistema?: boolean;
-  permisos: string[];
-}
-
-const ROLES_DEMO: RolDemo[] = [
-  {
-    nombre: 'Administradora',
-    sistema: true,
-    permisos: [
-      'recepcion.pacientes_ordenes',
-      'catalogo.estudios_rangos',
-      'muestras.tubos_etiquetas_rastreo',
-      'resultados.captura',
-      'resultados.validacion_firma',
-      'administracion.usuarios_roles',
-      'reportes.ventas_estadisticas',
-    ],
-  },
-  {
-    nombre: 'Recepcionista',
-    permisos: [
-      'recepcion.pacientes_ordenes',
-      'muestras.tubos_etiquetas_rastreo',
-    ],
-  },
-  {
-    nombre: 'Químico analista',
-    permisos: [
-      'catalogo.estudios_rangos',
-      'resultados.captura',
-      'resultados.validacion_firma',
-    ],
-  },
-  {
-    nombre: 'Responsable sanitario',
-    permisos: [
-      'catalogo.estudios_rangos',
-      'resultados.captura',
-      'resultados.validacion_firma',
-      'reportes.ventas_estadisticas',
-    ],
-  },
-  {
-    nombre: 'Cajero',
-    permisos: ['recepcion.pacientes_ordenes'],
-  },
-];
-
-function rolDemoParaUsuario(rol: 'admin' | 'receptionist' | 'chemist'): string {
-  if (rol === 'admin') return 'Administradora';
-  if (rol === 'receptionist') return 'Recepcionista';
-  return 'Químico analista';
-}
 
 interface EstudioCreado {
   id: number;
@@ -111,12 +57,6 @@ interface OrdenCreada {
 export interface ResumenDemo {
   tenantId: number;
   filas: Array<Record<string, string | number>>;
-}
-
-function hashClave(clave: string): string {
-  const sal = randomBytes(16).toString('hex');
-  const hash = scryptSync(clave, sal, 32).toString('hex');
-  return `scrypt$${sal}$${hash}`;
 }
 
 function pesos(valor: number): string {
@@ -371,7 +311,7 @@ async function crearRoles(tx: Tx, tenantId: number): Promise<Record<string, numb
 
 export async function sembrarDemo(prisma: PrismaClient): Promise<ResumenDemo> {
   const ahora = new Date();
-  const clave = hashClave(CLAVE_DEMO);
+
 
   return prisma.$transaction(
     async (tx) => {
@@ -397,13 +337,15 @@ export async function sembrarDemo(prisma: PrismaClient): Promise<ResumenDemo> {
             branchId: sucursales[def.sucursal],
             fullName: def.nombre,
             email: def.correo,
-            passwordHash: clave,
+            passwordHash: await hashClave(CLAVE_DEMO),
             role: def.rol,
             roleId: roles[rolDemoParaUsuario(def.rol)] ?? null,
           },
         });
         usuarios[def.clave] = { id: usuario.id, nombre: def.nombre };
       }
+
+      await crearCuentasDeAcceso(tx, tenantId, central.id, norte.id, roles['Químico analista']);
 
       const medicos: Array<{ doctorId: number; practitionerId: number; nombre: string }> = [];
       for (const def of MEDICOS) {

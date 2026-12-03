@@ -3,7 +3,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../compartido/api'
 import PaginaDesactivarUsuario from '../PaginaDesactivarUsuario'
-import PaginaInicioSesion from '../PaginaInicioSesion'
+import { LoginPage } from '../../../pages/LoginPage'
+import { SesionContext } from '../../../compartido/sesionContext'
 import PaginaUsuarios from '../PaginaUsuarios'
 
 vi.mock('../../../compartido/api', async (original) => {
@@ -44,7 +45,14 @@ function abrir(ruta: string) {
       <Routes>
         <Route path="/administracion/usuarios" element={<PaginaUsuarios />} />
         <Route path="/administracion/usuarios/:idUsuario/desactivar" element={<PaginaDesactivarUsuario />} />
-        <Route path="/login" element={<PaginaInicioSesion />} />
+        <Route
+          path="/login"
+          element={
+            <SesionContext.Provider value={{ sesion: null, cargando: false, establecer: () => {} }}>
+              <LoginPage />
+            </SesionContext.Provider>
+          }
+        />
       </Routes>
     </MemoryRouter>,
   )
@@ -87,14 +95,14 @@ describe('HU 7.6 · Desactivación de usuarios', () => {
   })
 
   it('el inicio de sesión avisa que la cuenta fue desactivada', async () => {
-    get.mockResolvedValue({ data: [{ id: 1, name: 'Clínica Central' }] })
-    post.mockRejectedValue(errorDeApi('CuentaDesactivadaError', 'Esta cuenta fue desactivada.'))
+    const mensaje = 'Esta cuenta fue desactivada. Si es un error, contacta al administrador del laboratorio.'
+    post.mockRejectedValue(errorDeApi('UnauthorizedException', mensaje))
     abrir('/login')
 
-    fireEvent.change(screen.getByLabelText('Usuario'), { target: { value: 'pablo.rios' } })
+    fireEvent.change(screen.getByLabelText('Usuario (correo electrónico)'), { target: { value: 'pablo.rios@santalucia.demo' } })
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'softlab2026' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
-    expect(await screen.findByText('Esta cuenta fue desactivada')).toBeInTheDocument()
+    expect(await screen.findByText(mensaje)).toBeInTheDocument()
   })
 })

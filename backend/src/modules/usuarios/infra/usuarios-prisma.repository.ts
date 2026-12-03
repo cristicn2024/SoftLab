@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type { UsuariosRepository } from '../dominio/usuarios.repository';
 import type {
@@ -171,7 +171,8 @@ export class UsuariosPrismaRepository implements UsuariosRepository {
         fullName: cuenta.fullName,
         email: cuenta.email,
         passwordHash: cuenta.passwordHash,
-        role: cuenta.role,
+        // Desde la HU 7.5 el tipo Rol es string; aquí siempre llega uno de los roles base.
+        role: cuenta.role as UserRole,
         roleId: cuenta.roleId,
       },
       include: CON_SUCURSAL,

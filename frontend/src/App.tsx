@@ -18,6 +18,10 @@ const PaginaCapturaDeResultados = lazy(() => import('./features/lista-de-trabajo
 const PaginaEntrega = lazy(() => import('./features/entrega/PaginaEntrega'))
 const PaginaEditarEstudio = lazy(() => import('./features/catalogo-estudios/PaginaEditarEstudio'))
 const PaginaEstudiosExternos = lazy(() => import('./features/catalogo-estudios/PaginaEstudiosExternos'))
+const PaginaUsuarios = lazy(() => import('./features/usuarios/PaginaUsuarios'))
+const PaginaDesactivarUsuario = lazy(() => import('./features/usuarios/PaginaDesactivarUsuario'))
+const PaginaInicioSesion = lazy(() => import('./features/usuarios/PaginaInicioSesion'))
+const PaginaVentas = lazy(() => import('./features/reportes-financieros/PaginaVentas'))
 
 export default function App() {
   return (
@@ -41,7 +45,11 @@ export default function App() {
               <Route path="resultados/plantillas" element={<ReportTemplatePage />} />
               <Route path="administracion/roles" element={<RolesPage />} />
               <Route path="resultados/ejemplo" element={<PaginaEjemplo />} />
+              <Route path="administracion/usuarios" element={<PaginaUsuarios />} />
+              <Route path="administracion/usuarios/:idUsuario/desactivar" element={<PaginaDesactivarUsuario />} />
+              <Route path="reportes/ventas" element={<PaginaVentas />} />
             </Route>
+            <Route path="login" element={<PaginaInicioSesion />} />
             <Route path="corte-caja" element={<Navigate to="/ordenes/corte-caja" replace />} />
             <Route path="plantillas" element={<Navigate to="/resultados/plantillas" replace />} />
             <Route path="*" element={<Navigate to="/recepcion/nueva-orden" replace />} />

@@ -11,9 +11,11 @@ import { ReportesModule } from './modules/reportes/reportes.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { WorklistModule } from './modules/worklist/worklist.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ReportesFinancierosModule } from './modules/reportes-financieros/reportes-financieros.module';
+import { UsuariosModule } from './modules/usuarios/usuarios.module';
 
 @Module({
-  imports: [ReferenciasModule, CatalogoModule, ExternosModule, PrismaModule, HealthModule, WorklistModule, CobroModule, PlantillasModule, ReportesModule, OrdenesModule, CorteCajaModule, RolesModule],
+  imports: [ReferenciasModule, CatalogoModule, ExternosModule, PrismaModule, HealthModule, WorklistModule, CobroModule, PlantillasModule, ReportesModule, OrdenesModule, CorteCajaModule, RolesModule, UsuariosModule, ReportesFinancierosModule],
 })
 export class AppModule {}
 

@@ -1,0 +1,80 @@
+import { api } from '../../compartido/api'
+import { SESION } from '../../compartido/sesion'
+
+// HU 7.6 · Llamadas al backend (backend/src/modules/usuarios).
+
+export type Rol = 'admin' | 'receptionist' | 'chemist' | 'doctor'
+
+export type UsuarioEnLista = {
+  id: number
+  fullName: string
+  username: string
+  email: string
+  role: Rol
+  branchName: string
+  isActive: boolean
+  lastLoginAt: string | null
+  deactivatedAt: string | null
+}
+
+export type ListaDeUsuarios = {
+  total: number
+  activos: number
+  usuarios: UsuarioEnLista[]
+}
+
+export type DetalleDeUsuario = UsuarioEnLista & {
+  createdAt: string
+  deactivatedBy: string | null
+  deactivationReason: string | null
+  accionesRegistradas: number
+  historial: { action: 'deactivated' | 'reactivated'; reason: string; performedByName: string; createdAt: string }[]
+}
+
+export type SesionIniciada = {
+  usuarioId: number
+  nombre: string
+  usuario: string
+  rol: Rol
+  branchId: number
+  sucursal: string
+}
+
+export type Sucursal = { id: number; name: string }
+
+function encabezados() {
+  return {
+    'x-user-name': encodeURIComponent(SESION.usuario),
+    'x-user-role': encodeURIComponent(SESION.rol),
+  }
+}
+
+export async function listarUsuarios(): Promise<ListaDeUsuarios> {
+  const respuesta = await api.get<ListaDeUsuarios>('/users', { headers: encabezados() })
+  return respuesta.data
+}
+
+export async function obtenerUsuario(id: number): Promise<DetalleDeUsuario> {
+  const respuesta = await api.get<DetalleDeUsuario>(`/users/${id}`, { headers: encabezados() })
+  return respuesta.data
+}
+
+export async function desactivarUsuario(id: number, motivo: string): Promise<DetalleDeUsuario> {
+  const respuesta = await api.post<DetalleDeUsuario>(`/users/${id}/deactivate`, { reason: motivo }, { headers: encabezados() })
+  return respuesta.data
+}
+
+export async function reactivarUsuario(id: number, motivo: string): Promise<DetalleDeUsuario> {
+  const respuesta = await api.post<DetalleDeUsuario>(`/users/${id}/reactivate`, { reason: motivo }, { headers: encabezados() })
+  return respuesta.data
+}
+
+export async function listarSucursales(): Promise<Sucursal[]> {
+  const respuesta = await api.get<Sucursal[]>('/branches')
+  return respuesta.data
+}
+
+export async function iniciarSesion(usuario: string, clave: string, branchId: number | undefined): Promise<SesionIniciada> {
+  const respuesta = await api.post<SesionIniciada>('/auth/login', { usuario, clave, branchId })
+  return respuesta.data
+}

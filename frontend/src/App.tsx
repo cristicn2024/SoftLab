@@ -19,6 +19,7 @@ const PaginaEntrega = lazy(() => import('./features/entrega/PaginaEntrega'))
 const PaginaEditarEstudio = lazy(() => import('./features/catalogo-estudios/PaginaEditarEstudio'))
 const PaginaEstudiosExternos = lazy(() => import('./features/catalogo-estudios/PaginaEstudiosExternos'))
 const PaginaUsuarios = lazy(() => import('./features/usuarios/PaginaUsuarios'))
+const PaginaNuevoUsuario = lazy(() => import('./features/usuarios/PaginaNuevoUsuario'))
 const PaginaDesactivarUsuario = lazy(() => import('./features/usuarios/PaginaDesactivarUsuario'))
 const PaginaInicioSesion = lazy(() => import('./features/usuarios/PaginaInicioSesion'))
 const PaginaVentas = lazy(() => import('./features/reportes-financieros/PaginaVentas'))
@@ -46,6 +47,7 @@ export default function App() {
               <Route path="administracion/roles" element={<RolesPage />} />
               <Route path="resultados/ejemplo" element={<PaginaEjemplo />} />
               <Route path="administracion/usuarios" element={<PaginaUsuarios />} />
+              <Route path="administracion/usuarios/nuevo" element={<PaginaNuevoUsuario />} />
               <Route path="administracion/usuarios/:idUsuario/desactivar" element={<PaginaDesactivarUsuario />} />
               <Route path="reportes/ventas" element={<PaginaVentas />} />
             </Route>

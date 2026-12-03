@@ -8,6 +8,7 @@ import { leerEncabezado } from '../../auth/encabezados';
 import { IdPositivoPipe } from '../../comun/pipes/id-positivo.pipe';
 import { UsuariosService } from './dominio/usuarios.service';
 import { CambiarEstatusDto } from './dto/cambiar-estatus.dto';
+import { CrearUsuarioDto } from './dto/crear-usuario.dto';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 
 const ID_USUARIO_INVALIDO = 'ID de usuario inválido';
@@ -22,6 +23,12 @@ export class UsuariosController {
   @Get()
   listar(@UsuarioActual() sesion: Sesion) {
     return this.servicio.listar(sesion.tenantId);
+  }
+
+  /** HU 7.2 · Crea la cuenta y le asigna uno de los roles personalizados. */
+  @Post()
+  crear(@UsuarioActual() sesion: Sesion, @Body() dto: CrearUsuarioDto) {
+    return this.servicio.crear(sesion.tenantId, dto);
   }
 
   @Get(':id')

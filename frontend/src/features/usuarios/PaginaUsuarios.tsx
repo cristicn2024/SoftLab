@@ -11,7 +11,22 @@ import './usuarios.css'
 
 // HU 7.6 · Lista de cuentas con su estatus. Desactivar no borra: bloquea el acceso.
 
-export type AvisoDeEstatus = { tipo: 'desactivado' | 'reactivado'; usuario: string }
+export type AvisoDeEstatus = { tipo: 'desactivado' | 'reactivado' | 'creado'; usuario: string }
+
+const TEXTO_AVISO: Record<AvisoDeEstatus['tipo'], { titulo: string; detalle: string }> = {
+  desactivado: {
+    titulo: 'desactivado',
+    detalle: 'Su inicio de sesión quedó bloqueado de inmediato. Su historial de acciones se conserva intacto para auditorías.',
+  },
+  reactivado: {
+    titulo: 'reactivado',
+    detalle: 'Ya puede volver a iniciar sesión. El movimiento quedó registrado en la bitácora.',
+  },
+  creado: {
+    titulo: 'creado',
+    detalle: 'Ya puede iniciar sesión y verá solo los módulos de su rol.',
+  },
+}
 
 function PanelReactivar({ usuario, enviando, onConfirmar, onCerrar }: {
   usuario: UsuarioEnLista
@@ -115,7 +130,7 @@ export default function PaginaUsuarios() {
       <tr key={usuario.id}>
         <td>{usuario.fullName}</td>
         <td className="us-mono">{usuario.username}</td>
-        <td>{nombreDeRol(usuario.role)}</td>
+        <td>{usuario.roleName ?? nombreDeRol(usuario.role)}</td>
         <td>{usuario.branchName}</td>
         <td>
           {usuario.isActive ? <span className="us-estatus">Activo</span> : <span className="us-estatus us-inactivo">Inactivo</span>}
@@ -158,19 +173,18 @@ export default function PaginaUsuarios() {
           <span className="us-palomita" aria-hidden="true">✓</span>
           <div>
             <strong>
-              Usuario {aviso.tipo === 'desactivado' ? 'desactivado' : 'reactivado'} · {aviso.usuario}
+              Usuario {TEXTO_AVISO[aviso.tipo].titulo} · {aviso.usuario}
             </strong>
-            <p>
-              {aviso.tipo === 'desactivado'
-                ? 'Su inicio de sesión quedó bloqueado de inmediato. Su historial de acciones se conserva intacto para auditorías.'
-                : 'Ya puede volver a iniciar sesión. El movimiento quedó registrado en la bitácora.'}
-            </p>
+            <p>{TEXTO_AVISO[aviso.tipo].detalle}</p>
           </div>
         </div>
       )}
 
       <h1>Usuarios</h1>
       <p className="sl-subtitulo">Cada cuenta ve solo los módulos de su rol y opera en las sucursales asignadas.</p>
+      <button type="button" className="us-boton us-primario" onClick={() => navigate('/administracion/usuarios/nuevo')}>
+        Nuevo usuario
+      </button>
 
       <div className="us-conteo">
         <b>{lista.total} usuarios</b>

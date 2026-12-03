@@ -1,20 +1,35 @@
 import {
   CredencialesInvalidasError,
   CuentaDesactivadaError,
+  DatosDeUsuarioInvalidosError,
   MotivoObligatorioError,
   NoPuedeDesactivarseASiMismoError,
+  RolNoEncontradoError,
   SucursalNoEncontradaError,
   SucursalSinPermisoError,
   UltimoAdministradorError,
   UsuarioNoEncontradoError,
   UsuarioYaActivoError,
+  UsuarioYaExisteError,
   UsuarioYaInactivoError,
 } from './usuarios.errors';
 import type { UsuariosRepository } from './usuarios.repository';
-import { claveCorrecta, LARGO_MAXIMO_MOTIVO, limpiarMotivo, nombreDeUsuario } from './usuarios.rules';
+import {
+  claveCorrecta,
+  hashDeClave,
+  LARGO_MAXIMO_MOTIVO,
+  limpiarMotivo,
+  nombreDeUsuario,
+  rolBaseSegunPermisos,
+  validarClave,
+  validarId,
+  validarNombreCompleto,
+  validarNombreDeUsuario,
+} from './usuarios.rules';
 import type {
   Actor,
   CuentaGuardada,
+  DatosDeNuevoUsuario,
   DetalleDeUsuario,
   ListaDeUsuarios,
   SesionIniciada,
@@ -35,6 +50,7 @@ function aLista(cuenta: CuentaGuardada): UsuarioEnLista {
     username: nombreDeUsuario(cuenta.email),
     email: cuenta.email,
     role: cuenta.role,
+    roleName: cuenta.roleName ?? null,
     branchName: sucursalFija(cuenta) === null ? TODAS_LAS_SUCURSALES : (cuenta.branchName ?? TODAS_LAS_SUCURSALES),
     isActive: cuenta.isActive,
     lastLoginAt: cuenta.lastLoginAt?.toISOString() ?? null,
@@ -49,6 +65,7 @@ function motivoValido(motivo: unknown): string {
 }
 
 /**
+ * HU 7.2 · Creación de usuarios y asignación de roles.
  * HU 7.6 · Desactivación de usuarios.
  * Desactivar nunca borra la cuenta: solo la bloquea, así sus pagos, órdenes,
  * resultados y cortes siguen ligados a ella para auditorías.
@@ -64,6 +81,48 @@ export class UsuariosService {
       activos: usuarios.filter((usuario) => usuario.isActive).length,
       usuarios,
     };
+  }
+
+  /**
+   * HU 7.2: crea la cuenta con el rol personalizado elegido. La vista del usuario queda limitada
+   * a los módulos de ese rol. El administrador opera en todas las sucursales; los demás roles
+   * necesitan una sucursal.
+   */
+  async crear(tenantId: number, datos: DatosDeNuevoUsuario): Promise<UsuarioEnLista> {
+    const nombre = validarNombreCompleto(datos.nombre);
+    const usuario = validarNombreDeUsuario(datos.usuario);
+    const clave = validarClave(datos.clave);
+    const roleId = validarId(datos.roleId, 'Selecciona un rol para la cuenta');
+
+    const rol = await this.repositorio.buscarRol(tenantId, roleId);
+    if (!rol) throw new RolNoEncontradoError();
+    const rolBase = rolBaseSegunPermisos(rol.permissions);
+
+    let branchId: number | null = null;
+    if (datos.branchId !== undefined && datos.branchId !== null && datos.branchId !== '') {
+      const pedida = validarId(datos.branchId, 'La sucursal no es válida');
+      const sucursal = await this.repositorio.buscarSucursal(tenantId, pedida);
+      if (!sucursal) throw new SucursalNoEncontradaError();
+      branchId = sucursal.id;
+    }
+    if (rolBase !== 'admin' && branchId === null) {
+      throw new DatosDeUsuarioInvalidosError('Selecciona la sucursal donde trabajará esta cuenta');
+    }
+
+    const dominio = await this.repositorio.dominioDeCorreo(tenantId);
+    const correo = `${usuario}@${dominio}`;
+    if (await this.repositorio.existeCorreo(correo)) throw new UsuarioYaExisteError();
+
+    const cuenta = await this.repositorio.crearCuenta({
+      tenantId,
+      branchId: rolBase === 'admin' ? null : branchId,
+      fullName: nombre,
+      email: correo,
+      passwordHash: hashDeClave(clave),
+      role: rolBase,
+      roleId: rol.id,
+    });
+    return aLista(cuenta);
   }
 
   async detalle(tenantId: number, userId: number): Promise<DetalleDeUsuario> {

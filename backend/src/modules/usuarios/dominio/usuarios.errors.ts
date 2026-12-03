@@ -60,3 +60,17 @@ export class SucursalNoEncontradaError extends NoEncontradoError {
     super('Sucursal no encontrada');
   }
 }
+
+export class DatosDeUsuarioInvalidosError extends DatoInvalidoError {}
+
+export class UsuarioYaExisteError extends ReglaDeNegocioError {
+  constructor() {
+    super('Ya existe una cuenta con ese usuario');
+  }
+}
+
+export class RolNoEncontradoError extends NoEncontradoError {
+  constructor() {
+    super('El rol seleccionado no existe');
+  }
+}

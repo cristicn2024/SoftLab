@@ -1,7 +1,14 @@
 import { randomBytes, scryptSync } from 'node:crypto';
 import type { Rol } from '../../../auth/dominio/sesion';
 import type { UsuariosRepository } from './usuarios.repository';
-import type { CambioDeEstatus, CuentaGuardada, MovimientoDeEstatus, SucursalBasica } from './usuarios.types';
+import type {
+  CambioDeEstatus,
+  CuentaGuardada,
+  MovimientoDeEstatus,
+  NuevaCuenta,
+  RolAsignable,
+  SucursalBasica,
+} from './usuarios.types';
 
 export const CLAVE_DE_PRUEBA = 'softlab2026';
 
@@ -16,6 +23,12 @@ export class FakeUsuariosRepository implements UsuariosRepository {
   movimientos: (MovimientoDeEstatus & { tenantId: number; userId: number })[] = [];
   sucursalesGuardadas: (SucursalBasica & { tenantId: number })[] = [];
   acciones = new Map<number, number>();
+  rolesGuardados: (RolAsignable & { tenantId: number })[] = [];
+  siguienteId = 100;
+
+  agregarRol(tenantId: number, id: number, name: string, permissions: string[]) {
+    this.rolesGuardados.push({ tenantId, id, name, permissions });
+  }
 
   agregarSucursal(tenantId: number, id: number, name: string) {
     this.sucursalesGuardadas.push({ tenantId, id, name });
@@ -100,6 +113,44 @@ export class FakeUsuariosRepository implements UsuariosRepository {
     return sucursal ? { id: sucursal.id, name: sucursal.name } : null;
   }
 
+  async buscarRol(tenantId: number, roleId: number) {
+    const rol = this.rolesGuardados.find((item) => item.tenantId === tenantId && item.id === roleId);
+    return rol ? { id: rol.id, name: rol.name, permissions: rol.permissions } : null;
+  }
+
+  async existeCorreo(correo: string) {
+    return this.cuentas.some((cuenta) => cuenta.email === correo);
+  }
+
+  async dominioDeCorreo(_tenantId: number) {
+    return 'lab.demo';
+  }
+
+  async crearCuenta(cuenta: NuevaCuenta) {
+    const sucursal = this.sucursalesGuardadas.find((item) => item.id === cuenta.branchId);
+    const rol = this.rolesGuardados.find((item) => item.id === cuenta.roleId);
+    const guardada: CuentaGuardada = {
+      id: this.siguienteId++,
+      tenantId: cuenta.tenantId,
+      branchId: cuenta.branchId,
+      branchName: sucursal?.name ?? null,
+      fullName: cuenta.fullName,
+      email: cuenta.email,
+      passwordHash: cuenta.passwordHash,
+      role: cuenta.role,
+      createdAt: new Date(2026, 11, 3),
+      isActive: true,
+      deactivatedAt: null,
+      deactivatedBy: null,
+      deactivationReason: null,
+      lastLoginAt: null,
+      roleId: cuenta.roleId,
+      roleName: rol?.name ?? null,
+    };
+    this.cuentas.push(guardada);
+    return guardada;
+  }
+
   async estaActiva(tenantId: number, userId: number) {
     const cuenta = this.cuentas.find((item) => item.tenantId === tenantId && item.id === userId);
     return cuenta ? cuenta.isActive : null;
@@ -115,5 +166,9 @@ export function escenarioBase() {
   repositorio.agregarCuenta({ id: 2, nombre: 'Karla Ibarra', correo: 'karla.ibarra@lab.demo', branchId: 10 });
   repositorio.agregarCuenta({ id: 3, nombre: 'Pablo Ríos', correo: 'pablo.rios@lab.demo', branchId: 20 });
   repositorio.acciones.set(3, 1284);
+  repositorio.agregarRol(1, 5, 'Administradora', ['recepcion.pacientes_ordenes', 'administracion.usuarios_roles']);
+  repositorio.agregarRol(1, 6, 'Cajero', ['recepcion.pacientes_ordenes']);
+  repositorio.agregarRol(1, 7, 'Químico analista', ['catalogo.estudios_rangos', 'resultados.captura']);
+  repositorio.agregarRol(2, 8, 'Rol de otro laboratorio', ['recepcion.pacientes_ordenes']);
   return repositorio;
 }

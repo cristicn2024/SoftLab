@@ -89,4 +89,42 @@ describe('API de usuarios (HU 7.6)', () => {
     expect(respuesta.status).toBe(403);
     expect(respuesta.body.error.mensaje).toBe('Usuario o contraseña incorrectos');
   });
+
+  describe('alta de usuarios (HU 7.2)', () => {
+    const NUEVO = { nombre: 'Mariana Torres Soto', usuario: 'mariana.torres', clave: 'Lab2026Segura', roleId: 6, branchId: 10 };
+
+    it('el administrador crea la cuenta con el rol elegido y esa cuenta ya puede entrar', async () => {
+      const server = app.getHttpServer();
+      const creada = await request(server).post('/api/users').set(ADMIN).send(NUEVO);
+      expect(creada.status).toBe(201);
+      expect(creada.body).toMatchObject({ username: 'mariana.torres', roleName: 'Cajero', branchName: 'Clínica Central', isActive: true });
+      expect(creada.body.passwordHash).toBeUndefined();
+
+      const sesion = await request(server)
+        .post('/api/auth/login')
+        .set({ 'x-tenant-id': '1' })
+        .send({ usuario: 'mariana.torres', clave: NUEVO.clave });
+      expect(sesion.status).toBe(200);
+      expect(sesion.body.nombre).toBe('Mariana Torres Soto');
+    });
+
+    it('solo el administrador puede crear cuentas', async () => {
+      const recepcion = { ...ADMIN, 'x-user-role': 'receptionist', 'x-user-id': '2' };
+      const respuesta = await request(app.getHttpServer()).post('/api/users').set(recepcion).send(NUEVO);
+      expect(respuesta.status).toBe(403);
+    });
+
+    it('rechaza usuarios repetidos con 409 y datos inválidos con 422', async () => {
+      const server = app.getHttpServer();
+      expect((await request(server).post('/api/users').set(ADMIN).send(NUEVO)).status).toBe(201);
+      const repetido = await request(server).post('/api/users').set(ADMIN).send(NUEVO);
+      expect(repetido.status).toBe(409);
+      expect(repetido.body.error.mensaje).toBe('Ya existe una cuenta con ese usuario');
+
+      const corta = await request(server).post('/api/users').set(ADMIN).send({ ...NUEVO, usuario: 'otra.cuenta', clave: 'corta' });
+      expect(corta.status).toBe(422);
+      const sinRol = await request(server).post('/api/users').set(ADMIN).send({ ...NUEVO, usuario: 'otra.cuenta', roleId: 999 });
+      expect(sinRol.status).toBe(404);
+    });
+  });
 });

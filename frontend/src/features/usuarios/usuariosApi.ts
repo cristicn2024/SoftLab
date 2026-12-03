@@ -11,6 +11,7 @@ export type UsuarioEnLista = {
   username: string
   email: string
   role: Rol
+  roleName: string | null
   branchName: string
   isActive: boolean
   lastLoginAt: string | null
@@ -51,6 +52,20 @@ function encabezados() {
 
 export async function listarUsuarios(): Promise<ListaDeUsuarios> {
   const respuesta = await api.get<ListaDeUsuarios>('/users', { headers: encabezados() })
+  return respuesta.data
+}
+
+// HU 7.2 · Alta de usuario con uno de los roles personalizados de la HU 7.1.
+export type NuevoUsuario = {
+  nombre: string
+  usuario: string
+  clave: string
+  roleId: number
+  branchId?: number
+}
+
+export async function crearUsuario(datos: NuevoUsuario): Promise<UsuarioEnLista> {
+  const respuesta = await api.post<UsuarioEnLista>('/users', datos, { headers: encabezados() })
   return respuesta.data
 }
 

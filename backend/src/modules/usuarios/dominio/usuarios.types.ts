@@ -16,6 +16,9 @@ export interface CuentaGuardada {
   deactivatedBy: string | null;
   deactivationReason: string | null;
   lastLoginAt: Date | null;
+  /** HU 7.2: rol personalizado asignado (tabla roles de la HU 7.1). */
+  roleId?: number | null;
+  roleName?: string | null;
 }
 
 export type AccionDeEstatus = 'deactivated' | 'reactivated';
@@ -54,6 +57,7 @@ export interface UsuarioEnLista {
   username: string;
   email: string;
   role: Rol;
+  roleName: string | null;
   branchName: string;
   isActive: boolean;
   lastLoginAt: string | null;
@@ -81,4 +85,30 @@ export interface SesionIniciada {
   rol: Rol;
   branchId: number;
   sucursal: string;
+}
+
+/** Rol personalizado que se puede asignar (HU 7.1) con sus permisos por submódulo. */
+export interface RolAsignable {
+  id: number;
+  name: string;
+  permissions: string[];
+}
+
+export interface DatosDeNuevoUsuario {
+  nombre: unknown;
+  usuario: unknown;
+  clave: unknown;
+  roleId: unknown;
+  branchId?: unknown;
+}
+
+/** Cuenta lista para guardarse (la contraseña ya va con hash). */
+export interface NuevaCuenta {
+  tenantId: number;
+  branchId: number | null;
+  fullName: string;
+  email: string;
+  passwordHash: string;
+  role: Rol;
+  roleId: number;
 }

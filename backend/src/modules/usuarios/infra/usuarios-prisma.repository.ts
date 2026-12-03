@@ -2,9 +2,20 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type { UsuariosRepository } from '../dominio/usuarios.repository';
-import type { AccionDeEstatus, CambioDeEstatus, CuentaGuardada, MovimientoDeEstatus, SucursalBasica } from '../dominio/usuarios.types';
+import type {
+  AccionDeEstatus,
+  CambioDeEstatus,
+  CuentaGuardada,
+  MovimientoDeEstatus,
+  NuevaCuenta,
+  RolAsignable,
+  SucursalBasica,
+} from '../dominio/usuarios.types';
 
-const CON_SUCURSAL = { branch: { select: { name: true } } } satisfies Prisma.UserInclude;
+const CON_SUCURSAL = {
+  branch: { select: { name: true } },
+  assignedRole: { select: { name: true } },
+} satisfies Prisma.UserInclude;
 type UsuarioConSucursal = Prisma.UserGetPayload<{ include: typeof CON_SUCURSAL }>;
 
 function aCuenta(fila: UsuarioConSucursal): CuentaGuardada {
@@ -23,6 +34,8 @@ function aCuenta(fila: UsuarioConSucursal): CuentaGuardada {
     deactivatedBy: fila.deactivatedBy,
     deactivationReason: fila.deactivationReason,
     lastLoginAt: fila.lastLoginAt,
+    roleId: fila.roleId,
+    roleName: fila.assignedRole?.name ?? null,
   };
 }
 
@@ -130,5 +143,39 @@ export class UsuariosPrismaRepository implements UsuariosRepository {
   async estaActiva(tenantId: number, userId: number): Promise<boolean | null> {
     const fila = await this.prisma.user.findFirst({ where: { id: userId, tenantId }, select: { isActive: true } });
     return fila ? fila.isActive : null;
+  }
+
+  async buscarRol(tenantId: number, roleId: number): Promise<RolAsignable | null> {
+    const fila = await this.prisma.role.findFirst({
+      where: { id: roleId, tenantId },
+      select: { id: true, name: true, permissions: { select: { permissionKey: true } } },
+    });
+    if (!fila) return null;
+    return { id: fila.id, name: fila.name, permissions: fila.permissions.map((permiso) => permiso.permissionKey) };
+  }
+
+  async existeCorreo(correo: string): Promise<boolean> {
+    return (await this.prisma.user.count({ where: { email: correo } })) > 0;
+  }
+
+  async dominioDeCorreo(tenantId: number): Promise<string> {
+    const laboratorio = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { subdomain: true } });
+    return `${laboratorio.subdomain}.demo`;
+  }
+
+  async crearCuenta(cuenta: NuevaCuenta): Promise<CuentaGuardada> {
+    const fila = await this.prisma.user.create({
+      data: {
+        tenantId: cuenta.tenantId,
+        branchId: cuenta.branchId,
+        fullName: cuenta.fullName,
+        email: cuenta.email,
+        passwordHash: cuenta.passwordHash,
+        role: cuenta.role,
+        roleId: cuenta.roleId,
+      },
+      include: CON_SUCURSAL,
+    });
+    return aCuenta(fila);
   }
 }

@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import {
   CredencialesInvalidasError,
   CuentaDesactivadaError,
+  DatosDeUsuarioInvalidosError,
   MotivoObligatorioError,
   NoPuedeDesactivarseASiMismoError,
+  RolNoEncontradoError,
+  SucursalNoEncontradaError,
   SucursalSinPermisoError,
   UltimoAdministradorError,
   UsuarioNoEncontradoError,
   UsuarioYaActivoError,
+  UsuarioYaExisteError,
   UsuarioYaInactivoError,
 } from './usuarios.errors';
 import { CLAVE_DE_PRUEBA, escenarioBase } from './usuarios.escenarios';
@@ -116,4 +120,69 @@ test('el inicio de sesión respeta la sucursal asignada y registra el último ac
 test('reglas: nombre de usuario y verificación de contraseña', () => {
   assert.equal(nombreDeUsuario('pablo.rios@lab.demo'), 'pablo.rios');
   assert.equal(claveCorrecta('x', 'texto-plano'), false);
+});
+
+const NUEVO = { nombre: 'Mariana Torres Soto', usuario: 'Mariana.Torres', clave: 'Lab2026Segura', roleId: 6, branchId: 10 };
+
+test('7.2: crea la cuenta con el rol elegido y la deja activa en su sucursal', async () => {
+  const { servicio, repositorio } = preparar();
+  const creada = await servicio.crear(1, NUEVO);
+  assert.equal(creada.username, 'mariana.torres');
+  assert.equal(creada.email, 'mariana.torres@lab.demo');
+  assert.equal(creada.roleName, 'Cajero');
+  assert.equal(creada.role, 'receptionist');
+  assert.equal(creada.branchName, 'Clínica Central');
+  assert.equal(creada.isActive, true);
+  assert.equal((await servicio.listar(1)).total, 4);
+  assert.equal(repositorio.cuentas.at(-1)?.roleId, 6);
+});
+
+test('7.2: la contraseña se guarda con hash y la cuenta ya puede iniciar sesión', async () => {
+  const { servicio, repositorio } = preparar();
+  await servicio.crear(1, NUEVO);
+  const guardada = repositorio.cuentas.at(-1)!;
+  assert.notEqual(guardada.passwordHash, NUEVO.clave);
+  assert.ok(guardada.passwordHash.startsWith('scrypt$'));
+  assert.ok(claveCorrecta(NUEVO.clave, guardada.passwordHash));
+  const sesion = await servicio.iniciarSesion(1, { usuario: 'mariana.torres', clave: NUEVO.clave }, AHORA);
+  assert.equal(sesion.nombre, 'Mariana Torres Soto');
+  assert.equal(sesion.sucursal, 'Clínica Central');
+});
+
+test('7.2: el rol decide el rol base: permisos de administración, de resultados o solo recepción', async () => {
+  const { servicio } = preparar();
+  const admin = await servicio.crear(1, { ...NUEVO, usuario: 'ana.admin', roleId: 5, branchId: undefined });
+  assert.equal(admin.role, 'admin');
+  assert.equal(admin.branchName, 'Todas');
+  const quimico = await servicio.crear(1, { ...NUEVO, usuario: 'luis.quimico', roleId: 7 });
+  assert.equal(quimico.role, 'chemist');
+});
+
+test('7.2: un rol que no es de administración exige sucursal', async () => {
+  const { servicio } = preparar();
+  await assert.rejects(servicio.crear(1, { ...NUEVO, branchId: undefined }), DatosDeUsuarioInvalidosError);
+  await assert.rejects(servicio.crear(1, { ...NUEVO, branchId: 999 }), SucursalNoEncontradaError);
+});
+
+test('7.2: no acepta roles inexistentes ni de otro laboratorio', async () => {
+  const { servicio } = preparar();
+  await assert.rejects(servicio.crear(1, { ...NUEVO, roleId: 999 }), RolNoEncontradoError);
+  await assert.rejects(servicio.crear(1, { ...NUEVO, roleId: 8 }), RolNoEncontradoError);
+  await assert.rejects(servicio.crear(1, { ...NUEVO, roleId: undefined }), DatosDeUsuarioInvalidosError);
+});
+
+test('7.2: no permite repetir el usuario, aunque cambien mayúsculas', async () => {
+  const { servicio } = preparar();
+  await servicio.crear(1, NUEVO);
+  await assert.rejects(servicio.crear(1, { ...NUEVO, usuario: 'MARIANA.TORRES' }), UsuarioYaExisteError);
+  await assert.rejects(servicio.crear(1, { ...NUEVO, usuario: 'laura.mendez', roleId: 5 }), UsuarioYaExisteError);
+});
+
+test('7.2: valida nombre, usuario y contraseña', async () => {
+  const { servicio } = preparar();
+  await assert.rejects(servicio.crear(1, { ...NUEVO, nombre: ' ' }), DatosDeUsuarioInvalidosError);
+  await assert.rejects(servicio.crear(1, { ...NUEVO, usuario: 'a b' }), DatosDeUsuarioInvalidosError);
+  await assert.rejects(servicio.crear(1, { ...NUEVO, usuario: 'ab' }), DatosDeUsuarioInvalidosError);
+  await assert.rejects(servicio.crear(1, { ...NUEVO, clave: 'corta' }), DatosDeUsuarioInvalidosError);
+  await assert.rejects(servicio.crear(1, { ...NUEVO, clave: 12345678 }), DatosDeUsuarioInvalidosError);
 });

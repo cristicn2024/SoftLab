@@ -23,3 +23,30 @@ export function fechaCorta(fechaIso: string): string {
     .toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })
     .replace('.', '')
 }
+
+export const LARGO_MINIMO_CLAVE = 8
+
+export type DatosDelFormulario = {
+  nombre: string
+  usuario: string
+  clave: string
+  confirmar: string
+  roleId: string
+  branchId: string
+}
+
+export type ErroresDelFormulario = Partial<Record<keyof DatosDelFormulario, string>>
+
+/** Mismas reglas que el backend, para avisar antes de enviar. */
+export function validarFormulario(datos: DatosDelFormulario, rolEsAdministrador: boolean): ErroresDelFormulario {
+  const errores: ErroresDelFormulario = {}
+  if (datos.nombre.trim().length < 3) errores.nombre = 'Escribe el nombre completo.'
+  if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(datos.usuario.trim().toLowerCase())) {
+    errores.usuario = 'De 3 a 40 caracteres: letras, números, punto, guion o guion bajo.'
+  }
+  if (datos.clave.length < LARGO_MINIMO_CLAVE) errores.clave = `Mínimo ${LARGO_MINIMO_CLAVE} caracteres.`
+  if (datos.confirmar !== datos.clave) errores.confirmar = 'Las contraseñas no coinciden.'
+  if (datos.roleId === '') errores.roleId = 'Selecciona un rol.'
+  if (!rolEsAdministrador && datos.roleId !== '' && datos.branchId === '') errores.branchId = 'Selecciona la sucursal.'
+  return errores
+}

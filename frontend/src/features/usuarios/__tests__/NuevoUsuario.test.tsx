@@ -21,7 +21,10 @@ const ROLES = [
   { id: 5, name: 'Administradora', isSystem: true, userCount: 1, permissions: ['administracion.usuarios_roles'], createdAt: '', updatedAt: '' },
   { id: 6, name: 'Cajero', isSystem: false, userCount: 0, permissions: ['recepcion.pacientes_ordenes'], createdAt: '', updatedAt: '' },
 ]
-const SUCURSALES = [{ id: 10, name: 'Clínica Central' }]
+const SUCURSALES = [
+  { id: 10, name: 'Clínica Central' },
+  { id: 20, name: 'Clínica Norte' },
+]
 const CREADO = {
   id: 100,
   fullName: 'Mariana Torres Soto',
@@ -55,7 +58,9 @@ describe('HU 7.2 · Creación de usuarios y asignación de roles', () => {
     vi.clearAllMocks()
     roles.mockResolvedValue(ROLES)
     get.mockImplementation(async (url: string) => {
-      if (url === '/branches') return { data: SUCURSALES }
+      if (url === '/accesos/sucursales') return { data: { sucursales: SUCURSALES, empleados: [] } }
+      // Antes de crear, ya existe la cuenta "recepcion1"; después, la lista trae la nueva.
+      if (post.mock.calls.length === 0) return { data: { total: 1, activos: 1, usuarios: [{ ...CREADO, id: 7, username: 'recepcion1' }] } }
       return { data: { total: 1, activos: 1, usuarios: [CREADO] } }
     })
   })
@@ -64,6 +69,8 @@ describe('HU 7.2 · Creación de usuarios y asignación de roles', () => {
     post.mockResolvedValue({ data: CREADO })
     abrir()
     await screen.findByRole('heading', { name: 'Nuevo usuario' })
+    // Todas las sucursales del laboratorio, no solo la de la sesión del administrador.
+    expect(await screen.findByRole('option', { name: 'Clínica Norte' })).toBeTruthy()
 
     llenar('Nombre completo', 'Mariana Torres Soto')
     llenar('Usuario', 'Mariana.Torres')
@@ -83,7 +90,24 @@ describe('HU 7.2 · Creación de usuarios y asignación de roles', () => {
       branchId: 10,
     })
     expect(await screen.findByText(/Usuario creado · mariana\.torres/)).toBeTruthy()
+    expect(screen.getByText(/También puede entrar con el correo/)).toBeTruthy()
     expect(screen.getByText('Cajero')).toBeTruthy()
+  })
+
+  it('avisa a la vez que el usuario ya existe y que falta el rol (CP-7.2-N)', async () => {
+    abrir()
+    await screen.findByRole('heading', { name: 'Nuevo usuario' })
+    await screen.findByRole('option', { name: 'Clínica Norte' })
+
+    llenar('Nombre completo', 'Otra Persona')
+    llenar('Usuario', 'Recepcion1')
+    llenar('Contraseña', 'Lab2026Segura')
+    llenar('Confirmar contraseña', 'Lab2026Segura')
+    fireEvent.click(screen.getByRole('button', { name: 'Crear usuario' }))
+
+    expect(await screen.findByText('Ya existe una cuenta con ese usuario.')).toBeTruthy()
+    expect(screen.getByText('Selecciona un rol.')).toBeTruthy()
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('no envía nada si faltan datos o las contraseñas no coinciden', async () => {

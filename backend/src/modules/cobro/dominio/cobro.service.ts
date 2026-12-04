@@ -87,7 +87,8 @@ export function buildBilling(order: BillingOrder, today: Date): Billing {
 
   return {
     id: order.id,
-    folio: 'SL-' + String(order.id).padStart(6, '0'),
+    // El mismo folio de la orden, para que ticket, cobro y bitácora coincidan.
+    folio: order.folio ?? 'SL-' + String(order.id).padStart(6, '0'),
     status: order.status,
     patient: {
       name: `${order.patient.firstName} ${order.patient.lastName}`,

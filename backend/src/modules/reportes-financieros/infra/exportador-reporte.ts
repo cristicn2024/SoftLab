@@ -21,7 +21,9 @@ function escapar(texto: string): string {
 }
 
 function textoVariacion(reporte: ReporteFinanciero): string {
-  const { variacion } = reporte.resumen;
+  const { variacion, ingresos, ordenes } = reporte.resumen;
+  // Un periodo sin cobros (por ejemplo, uno futuro) no es una caída del 100%.
+  if (ingresos === 0 && ordenes === 0) return 'Sin movimientos en este periodo';
   if (variacion === null) return 'Sin ingresos en el mismo periodo del año anterior';
   const signo = variacion > 0 ? '+' : '';
   return `${signo}${variacion.toFixed(1)}% vs. mismo periodo del año anterior`;

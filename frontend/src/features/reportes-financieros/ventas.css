@@ -259,3 +259,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Periodo sin cobros (CP-9.1-N): estado vacío controlado. */
+.vt-vacio {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  background: var(--sl-superficie);
+  border: 1px dashed var(--sl-linea);
+  color: var(--sl-secundario);
+  font-size: 14px;
+}

@@ -94,4 +94,36 @@ describe('HU 9.1 · Reportes financieros y de ventas', () => {
     )
     expect(crear).toHaveBeenCalled()
   })
+
+  it('CP-9.1-N: un rango invertido no se consulta, oculta los datos anteriores y no deja exportar', async () => {
+    abrir()
+    await screen.findByText('$412,380')
+    const llamadas = get.mock.calls.length
+
+    fireEvent.change(screen.getByLabelText('Rango'), { target: { value: 'personalizado' } })
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-06-30' } })
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-06-01' } })
+
+    expect(await screen.findByText(/La fecha inicial no puede ser posterior a la final/)).toBeInTheDocument()
+    expect(screen.queryByText('$412,380')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Exportar a Excel' })).toBeDisabled()
+    const pedidas = get.mock.calls.slice(llamadas).map((llamada) => (llamada[1] as { params: { from: string; to: string } }).params)
+    expect(pedidas.some((params) => params.from > params.to)).toBe(false)
+  })
+
+  it('CP-9.1-N: un periodo sin cobros muestra un estado vacío en lugar de -100%', async () => {
+    get.mockResolvedValue({
+      data: {
+        ...REPORTE,
+        resumen: { ingresos: 0, ordenes: 0, ticketPromedio: 0, saldoPorCobrar: 0, ordenesConSaldo: 0, ingresosAnioAnterior: 5000, variacion: -100 },
+        serie: [{ clave: '2027-03-01', etiqueta: 'Mar', ingresos: 0 }],
+        metodos: REPORTE.metodos.map((fila) => ({ ...fila, ordenes: 0, ingresos: 0, porcentaje: 0 })),
+        total: { ordenes: 0, ingresos: 0, porcentaje: 0 },
+      },
+    })
+    abrir()
+    expect(await screen.findByText('No hay cobros registrados en este periodo con los filtros elegidos.')).toBeInTheDocument()
+    expect(screen.getByText('Sin movimientos en este periodo')).toBeInTheDocument()
+    expect(screen.queryByText(/-100/)).not.toBeInTheDocument()
+  })
 })

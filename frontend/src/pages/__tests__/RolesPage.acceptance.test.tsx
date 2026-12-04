@@ -124,7 +124,7 @@ describe('HU 7.1 · criterios de aceptación de la pantalla de roles', () => {
       const guardado: RolGuardado = {
         ...rolQuimico,
         id: 9,
-        name: 'Químico Analista',
+        name: 'Analista Clínico',
         userCount: 0,
         permissions: ['recepcion.pacientes_ordenes', 'resultados.captura'],
         message: 'Rol creado correctamente',
@@ -141,14 +141,14 @@ describe('HU 7.1 · criterios de aceptación de la pantalla de roles', () => {
         screen.getByText('Nombre libre: usa el de tu puesto real'),
       ).toBeInTheDocument();
 
-      escribirNombre('Químico Analista');
+      escribirNombre('Analista Clínico');
       fireEvent.click(screen.getByRole('checkbox', { name: /Pacientes y órdenes/ }));
       fireEvent.click(screen.getByRole('checkbox', { name: /Captura de resultados/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Guardar rol' }));
 
       await waitFor(() =>
         expect(crearRol).toHaveBeenCalledWith({
-          name: 'Químico Analista',
+          name: 'Analista Clínico',
           permissions: ['recepcion.pacientes_ordenes', 'resultados.captura'],
         }),
       );

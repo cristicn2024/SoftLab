@@ -43,6 +43,19 @@ function sucursalFija(cuenta: CuentaGuardada): number | null {
   return cuenta.role === 'admin' ? null : cuenta.branchId;
 }
 
+const SIN_SUCURSAL = 'Sin sucursal';
+
+/**
+ * Lo mismo que puede usar la cuenta al iniciar sesión (HU 7.3 y 7.5): su sucursal
+ * principal más las adicionales. Solo el administrador sin ninguna asignada opera en todas.
+ */
+function sucursalesVisibles(cuenta: CuentaGuardada): string {
+  const nombres = [cuenta.branchName, ...(cuenta.extraBranchNames ?? [])].filter((nombre): nombre is string => Boolean(nombre));
+  const unicos = [...new Set(nombres)];
+  if (unicos.length === 0) return cuenta.role === 'admin' ? TODAS_LAS_SUCURSALES : SIN_SUCURSAL;
+  return unicos.join(', ');
+}
+
 function aLista(cuenta: CuentaGuardada): UsuarioEnLista {
   return {
     id: cuenta.id,
@@ -51,7 +64,7 @@ function aLista(cuenta: CuentaGuardada): UsuarioEnLista {
     email: cuenta.email,
     role: cuenta.role,
     roleName: cuenta.roleName ?? null,
-    branchName: sucursalFija(cuenta) === null ? TODAS_LAS_SUCURSALES : (cuenta.branchName ?? TODAS_LAS_SUCURSALES),
+    branchName: sucursalesVisibles(cuenta),
     isActive: cuenta.isActive,
     lastLoginAt: cuenta.lastLoginAt?.toISOString() ?? null,
     deactivatedAt: cuenta.deactivatedAt?.toISOString() ?? null,

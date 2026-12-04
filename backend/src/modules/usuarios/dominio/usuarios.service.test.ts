@@ -38,6 +38,24 @@ test('la lista muestra usuario, sucursal y cuántas cuentas están activas', asy
   assert.equal(lista.usuarios.find((usuario) => usuario.id === 1)?.branchName, 'Todas');
 });
 
+test('la columna de sucursales refleja el acceso real de la HU 7.3', async () => {
+  const { servicio, repositorio } = preparar();
+  const karla = repositorio.cuentas.find((cuenta) => cuenta.id === 2)!;
+  karla.extraBranchNames = ['Clínica Norte'];
+  repositorio.agregarCuenta({ id: 4, nombre: 'Sin Sucursal', correo: 'sin.sucursal@lab.demo', branchId: null });
+  const admin = repositorio.cuentas.find((cuenta) => cuenta.id === 1)!;
+
+  let lista = await servicio.listar(1);
+  assert.equal(lista.usuarios.find((usuario) => usuario.id === 2)?.branchName, 'Clínica Central, Clínica Norte');
+  assert.equal(lista.usuarios.find((usuario) => usuario.id === 4)?.branchName, 'Sin sucursal');
+
+  // Un administrador con sucursal asignada solo puede entrar a esa: no se muestra «Todas».
+  admin.branchId = 10;
+  admin.branchName = 'Clínica Central';
+  lista = await servicio.listar(1);
+  assert.equal(lista.usuarios.find((usuario) => usuario.id === 1)?.branchName, 'Clínica Central');
+});
+
 test('CA 1: al desactivar, la cuenta queda inactiva y ya no puede iniciar sesión', async () => {
   const { servicio } = preparar();
   const detalle = await servicio.desactivar(1, 3, '  Dejó de laborar en el laboratorio ', ADMIN, AHORA);

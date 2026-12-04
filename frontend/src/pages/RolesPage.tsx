@@ -42,6 +42,17 @@ function fechaCorta(valor: string): string {
   return fecha.toLocaleString();
 }
 
+
+/** Igual que el backend: sin acentos, sin mayúsculas y con espacios simples. */
+function normalizarNombre(valor: string): string {
+  return valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function textoAplicacion(usuarios: number): string {
+  if (usuarios === 1) return 'Al guardar, el cambio se aplica de inmediato al usuario con este rol.';
+  return `Al guardar, el cambio se aplica de inmediato a los ${usuarios} usuarios con este rol.`;
+}
+
 export default function RolesPage() {
   const esAdministrador = ROLES_ADMINISTRADOR.includes(SESION.rol);
   const [roles, setRoles] = useState<Rol[]>([]);
@@ -71,9 +82,25 @@ export default function RolesPage() {
     }
   }, []);
 
+  // Carga inicial: el estado solo cambia cuando llega la respuesta.
   useEffect(() => {
-    void cargar();
-  }, [cargar]);
+    let vigente = true;
+    Promise.all([listarRoles(), listarPermisos()])
+      .then(([lista, permisosCatalogo]) => {
+        if (!vigente) return;
+        setRoles(lista);
+        setCatalogo(permisosCatalogo);
+      })
+      .catch((fallo: unknown) => {
+        if (vigente) setError(mensajeDeError(fallo));
+      })
+      .finally(() => {
+        if (vigente) setCargando(false);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
 
   const seleccionado = roles.find(rol => rol.id === edicion) ?? null;
 
@@ -115,17 +142,19 @@ export default function RolesPage() {
     setError('');
     setAviso('');
 
+    // Se muestran todos los problemas juntos, no uno por intento.
     const nombreLimpio = nombre.trim().replace(/\s+/g, ' ');
+    const problemas: string[] = [];
     if (nombreLimpio.length === 0) {
-      setError('El nombre del rol es obligatorio');
-      return;
+      problemas.push('El nombre del rol es obligatorio');
+    } else if (nombreLimpio.length < 2 || nombreLimpio.length > 60) {
+      problemas.push('El nombre del rol debe tener entre 2 y 60 caracteres');
+    } else if (roles.some(rol => rol.id !== edicion && normalizarNombre(rol.name) === normalizarNombre(nombreLimpio))) {
+      problemas.push('Ya existe un rol con ese nombre en este laboratorio');
     }
-    if (nombreLimpio.length < 2 || nombreLimpio.length > 60) {
-      setError('El nombre del rol debe tener entre 2 y 60 caracteres');
-      return;
-    }
-    if (permisos.length === 0) {
-      setError('Selecciona al menos un permiso');
+    if (permisos.length === 0) problemas.push('Selecciona al menos un permiso');
+    if (problemas.length > 0) {
+      setError(problemas.join('. '));
       return;
     }
 
@@ -277,7 +306,7 @@ export default function RolesPage() {
               <p className="roles-nota">
                 {edicion === null
                   ? 'Al guardar, el rol quedará disponible para asignarse al personal.'
-                  : `Al guardar, el cambio se aplica de inmediato a los ${seleccionado?.userCount ?? 0} usuarios con este rol.`}
+                  : textoAplicacion(seleccionado?.userCount ?? 0)}
               </p>
 
               <div className="roles-botones">

@@ -35,6 +35,7 @@ function escenario(passwordHash: string) {
   const db = {
     user: {
       findUnique: async ({ where }) => where.email === correo ? cuenta : null,
+      findMany: async ({ where }) => correo.startsWith(where.email.startsWith) ? [cuenta] : [],
       update: jest.fn(),
       updateMany: jest.fn(),
     },
@@ -47,7 +48,7 @@ function escenario(passwordHash: string) {
     $executeRaw: async (_sql, key: string) => { if (!cuentas.has(key)) cuentas.set(key, 0); },
     loginAttempt: {
       deleteMany: jest.fn(),
-      findMany: async ({ where }) => where.key.in.map((key: string) => ({ count: cuentas.get(key) })),
+      findMany: async ({ where }) => where.key.in.map((key: string) => ({ key, count: cuentas.get(key) })),
       updateMany: async ({ where, data }) => {
         for (const key of where.key.in) cuentas.set(key, cuentas.get(key)! + (data.count.increment ?? -data.count.decrement));
       },
@@ -118,12 +119,31 @@ describe('HU 7.5 – inicio de sesión', () => {
     await expect(e.controller.seleccionar({ sucursalId: 8 }, e.req(pendiente), e.res)).rejects.toMatchObject({ status: 401 });
   });
 
-  it('bloquea por cuenta y por IP tras cinco fallos', async () => {
+  it('bloquea la cuenta tras cinco fallos, aunque cambie de IP', async () => {
     for (let i = 0; i < 5; i++) await expect(e.login(correo, 'incorrecta')).rejects.toMatchObject({ status: 401 });
-    await expect(e.login('otra@example.com')).rejects.toMatchObject({ status: 429 });
     await expect(e.login(correo, clave, '127.0.0.2')).rejects.toMatchObject({ status: 429 });
     const ventana = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 16 * 60000);
     try { await expect(e.login()).resolves.toHaveProperty('sesion'); } finally { ventana.mockRestore(); }
+  });
+
+  it('cinco fallos de una cuenta no bloquean a las demás que comparten la IP del laboratorio', async () => {
+    for (let i = 0; i < 5; i++) await expect(e.login('otra@example.com', 'incorrecta')).rejects.toMatchObject({ status: 401 });
+    await expect(e.login()).resolves.toHaveProperty('sesion');
+  });
+
+  it('bloquea la IP cuando acumula muchos fallos con cuentas distintas', async () => {
+    for (let i = 0; i < 50; i++) await expect(e.login(`cuenta${i}@example.com`, 'incorrecta')).rejects.toMatchObject({ status: 401 });
+    await expect(e.login()).rejects.toMatchObject({ status: 429 });
+    await expect(e.login(correo, clave, '127.0.0.2')).resolves.toHaveProperty('sesion');
+  });
+
+  it('acepta el usuario sin dominio y comparte el límite con el correo (HU 7.2)', async () => {
+    const usuario = correo.slice(0, correo.indexOf('@'));
+    await expect(e.login(usuario)).resolves.toHaveProperty('sesion');
+    for (let i = 0; i < 3; i++) await expect(e.login(usuario, 'incorrecta')).rejects.toMatchObject({ status: 401 });
+    for (let i = 0; i < 2; i++) await expect(e.login(correo, 'incorrecta')).rejects.toMatchObject({ status: 401 });
+    await expect(e.login(usuario)).rejects.toMatchObject({ status: 429 });
+    await expect(e.login('no es usuario')).rejects.toMatchObject({ status: 400 });
   });
 
   it('el guard rechaza encabezados de identidad, cookies desconocidas y sesiones vencidas', async () => {

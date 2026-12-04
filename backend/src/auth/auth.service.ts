@@ -70,12 +70,13 @@ export class AuthService {
   }
 
   async login(correo: string, clave: string, ip: string) {
-    const claves = await this.intentos.reservar(correo, ip);
+    const cuenta = await this.buscarCuenta(correo);
+    // El límite cuenta por correo real: entrar con "usuario" o con el correo suma al mismo contador.
+    const claves = await this.intentos.reservar(cuenta?.email ?? correo, ip);
     if (!claves) {
       await registrarAuditoria(this.prisma, 'LOGIN_FALLIDO', correo, ip);
       throw new HttpException('Demasiados intentos. Intenta más tarde.', 429);
     }
-    const cuenta = await this.prisma.user.findUnique({ where: { email: correo }, include: relaciones });
     const correcta = await verificarClave(clave, cuenta?.passwordHash);
     if (correcta && cuenta && !cuenta.isActive) {
       // HU 7.6: con la contraseña correcta se avisa que la cuenta está desactivada.
@@ -100,10 +101,26 @@ export class AuthService {
     return this.prisma.$transaction(tx => this.emitir(tx, cuenta, asignadas.length === 1 ? asignadas[0].id : null, ip));
   }
 
+  /**
+   * HU 7.2/7.5: acepta el correo completo o solo el usuario ("recepcion1").
+   * Si el usuario coincide con cuentas de más de un laboratorio se trata como
+   * credencial inválida, para no elegir una cuenta al azar.
+   */
+  private async buscarCuenta(login: string): Promise<Cuenta | null> {
+    if (login.includes('@')) return this.prisma.user.findUnique({ where: { email: login }, include: relaciones });
+    const candidatas = await this.prisma.user.findMany({ where: { email: { startsWith: `${login}@` } }, include: relaciones, take: 5 });
+    // startsWith usa LIKE: "_" y "%" son comodines, así que se confirma la coincidencia exacta.
+    const exactas = candidatas.filter(c => c.email.slice(0, c.email.indexOf('@')) === login);
+    return exactas.length === 1 ? exactas[0] : null;
+  }
+
   private async buscar(token?: string) {
     if (!token) throw new UnauthorizedException(ERROR_SESION);
     const registro = await this.prisma.authSession.findUnique({ where: { digest: this.digest(token) }, include: { user: { include: relaciones } } });
-    if (!registro || registro.expiresAt.getTime() <= Date.now() || !habilitada(registro.user)) throw new UnauthorizedException(ERROR_SESION);
+    if (!registro || registro.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException(ERROR_SESION);
+    // HU 7.6: quien ya tenía la sesión abierta sabe por qué se cortó (el token prueba que era su cuenta).
+    if (!registro.user.isActive) throw new UnauthorizedException(ERROR_CUENTA_INACTIVA);
+    if (!habilitada(registro.user)) throw new UnauthorizedException(ERROR_SESION);
     return registro;
   }
 

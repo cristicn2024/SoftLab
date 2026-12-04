@@ -84,9 +84,13 @@ export async function reactivarUsuario(id: number, motivo: string): Promise<Deta
   return respuesta.data
 }
 
+/**
+ * Todas las sucursales del laboratorio, no solo la de la sesión: el administrador
+ * puede dar de alta personal para cualquier sucursal (HU 7.2 + HU 7.3).
+ */
 export async function listarSucursales(): Promise<Sucursal[]> {
-  const respuesta = await api.get<Sucursal[]>('/branches')
-  return respuesta.data
+  const respuesta = await api.get<{ sucursales: Sucursal[] }>('/accesos/sucursales')
+  return respuesta.data.sucursales
 }
 
 export async function iniciarSesion(usuario: string, clave: string, branchId: number | undefined): Promise<SesionIniciada> {

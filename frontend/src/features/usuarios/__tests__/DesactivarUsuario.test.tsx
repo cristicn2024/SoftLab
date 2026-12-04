@@ -99,7 +99,7 @@ describe('HU 7.6 · Desactivación de usuarios', () => {
     post.mockRejectedValue(errorDeApi('UnauthorizedException', mensaje))
     abrir('/login')
 
-    fireEvent.change(screen.getByLabelText('Usuario (correo electrónico)'), { target: { value: 'pablo.rios@santalucia.demo' } })
+    fireEvent.change(screen.getByLabelText('Usuario o correo electrónico'), { target: { value: 'pablo.rios@santalucia.demo' } })
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'softlab2026' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 

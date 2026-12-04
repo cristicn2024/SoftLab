@@ -28,6 +28,8 @@ export interface BillingLog {
 
 export interface BillingOrder {
   id: number;
+  /** Folio con el que se registró la orden (ORD-AAAAMMDD-NNNN). */
+  folio?: string | null;
   status: string;
   patient: { id: number; firstName: string; lastName: string; birthDate: Date; gender: string };
   doctorName: string | null;

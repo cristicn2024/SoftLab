@@ -58,7 +58,7 @@ describe('Pantalla de cobro', () => {
     const res = await request(app.getHttpServer()).get(`/api/orders/${billingOrder.id}/billing`).set(headers(fixture.tenantId));
 
     expect(res.status).toBe(200);
-    expect(res.body.folio).toBe(`SL-${String(billingOrder.id).padStart(6, '0')}`);
+    expect(res.body.folio).toBe(billingOrder.folio);
     expect(res.body.patient.name).toBe(`Paciente cobro`);
     expect(res.body.patient.record).toBe(`P-${String(fixture.patient.id).padStart(6, '0')}`);
     expect(res.body.patient.gender).toBe('Mujer');

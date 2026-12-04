@@ -46,6 +46,7 @@ export default function PaginaVentas() {
   // Filtros de la última respuesta; si no coinciden con los actuales, se está actualizando.
   const [claveCargada, setClaveCargada] = useState('')
   const [error, setError] = useState('')
+  const [errorExportar, setErrorExportar] = useState('')
   const [exportando, setExportando] = useState<'' | 'xlsx' | 'pdf'>('')
 
   const filtros: FiltrosDeVentas = {
@@ -56,11 +57,14 @@ export default function PaginaVentas() {
     method: metodo === '' ? undefined : metodo,
   }
   const claveFiltros = JSON.stringify(filtros)
-  const cargando = claveCargada !== claveFiltros
+  // CP-9.1-N: un rango invertido ni siquiera se consulta.
+  const rangoInvalido = desde > hasta
+  const cargando = claveCargada !== claveFiltros && !rangoInvalido
 
   useEffect(() => {
     let vigente = true
     const consulta = JSON.parse(claveFiltros) as FiltrosDeVentas
+    if (consulta.from > consulta.to) return
     consultarVentas(consulta)
       .then((datos) => {
         if (!vigente) return
@@ -94,10 +98,11 @@ export default function PaginaVentas() {
 
   async function exportar(formato: 'xlsx' | 'pdf') {
     setExportando(formato)
+    setErrorExportar('')
     try {
       await exportarVentas(filtros, formato)
     } catch (causa) {
-      setError((await mensajeDeBlob(causa)) ?? mensajeDeError(causa))
+      setErrorExportar((await mensajeDeBlob(causa)) ?? mensajeDeError(causa))
     } finally {
       setExportando('')
     }
@@ -106,9 +111,16 @@ export default function PaginaVentas() {
   const pestana = PESTANAS.find((item) => item.valor === agrupacion) ?? PESTANAS[0]
   const nombreSucursal = sucursal === '' ? 'todas las sucursales' : (sucursales.find((item) => String(item.id) === sucursal)?.name ?? '')
 
+  // Solo se muestran datos que corresponden a los filtros actuales (nunca los de una consulta anterior).
+  const mostrarReporte = reporte !== null && !rangoInvalido && error === ''
+  const sinMovimientos = reporte !== null && reporte.resumen.ingresos === 0 && reporte.resumen.ordenes === 0
+  const mensajeError = rangoInvalido ? 'La fecha inicial no puede ser posterior a la final. Corrige el rango para consultar.' : error
+
   let notaVariacion = 'Sin ingresos el mismo periodo del año anterior'
   let claseVariacion = ''
-  if (reporte?.resumen.variacion != null) {
+  if (sinMovimientos) {
+    notaVariacion = 'Sin movimientos en este periodo'
+  } else if (reporte?.resumen.variacion != null) {
     const { variacion } = reporte.resumen
     notaVariacion = `${variacion > 0 ? '+' : ''}${variacion.toFixed(1)}% vs. mismo periodo ${Number(desde.slice(0, 4)) - 1}`
     claseVariacion = variacion >= 0 ? 'vt-sube' : 'vt-baja'
@@ -124,10 +136,10 @@ export default function PaginaVentas() {
           <p className="sl-subtitulo">Flujo de dinero por periodo, sucursal y método de pago.</p>
         </div>
         <div className="vt-exportar">
-          <button type="button" className="vt-boton" onClick={() => exportar('xlsx')} disabled={exportando !== '' || reporte === null}>
+          <button type="button" className="vt-boton" onClick={() => exportar('xlsx')} disabled={exportando !== '' || !mostrarReporte || cargando}>
             {exportando === 'xlsx' ? 'Exportando…' : 'Exportar a Excel'}
           </button>
-          <button type="button" className="vt-boton" onClick={() => exportar('pdf')} disabled={exportando !== '' || reporte === null}>
+          <button type="button" className="vt-boton" onClick={() => exportar('pdf')} disabled={exportando !== '' || !mostrarReporte || cargando}>
             {exportando === 'pdf' ? 'Exportando…' : 'Exportar a PDF'}
           </button>
         </div>
@@ -197,11 +209,18 @@ export default function PaginaVentas() {
         {cargando && reporte !== null && <span className="vt-actualizando">Actualizando…</span>}
       </div>
 
-      {error !== '' && <MensajeError mensaje={error} />}
+      {mensajeError !== '' && <MensajeError mensaje={mensajeError} />}
+      {errorExportar !== '' && <MensajeError mensaje={errorExportar} />}
 
-      {reporte === null && error === '' && <Cargando mensaje="Cargando ventas…" />}
+      {reporte === null && mensajeError === '' && <Cargando mensaje="Cargando ventas…" />}
 
-      {reporte !== null && (
+      {mostrarReporte && sinMovimientos && (
+        <p className="vt-vacio" role="status">
+          No hay cobros registrados en este periodo con los filtros elegidos.
+        </p>
+      )}
+
+      {mostrarReporte && (
         <>
           <div className="vt-indicadores">
             <Indicador etiqueta="Ingresos del periodo" valor={dinero(reporte.resumen.ingresos)} nota={notaVariacion} claseNota={claseVariacion} />

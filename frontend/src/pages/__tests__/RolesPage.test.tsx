@@ -95,7 +95,7 @@ describe('HU 7.1 · pantalla de roles y permisos', () => {
     vi.mocked(crearRol).mockResolvedValue({
       ...rolQuimico,
       id: 2,
-      name: 'Químico Analista',
+      name: 'Analista Clínico',
       userCount: 0,
       permissions: ['resultados.captura'],
       message: 'Rol creado correctamente',
@@ -107,14 +107,14 @@ describe('HU 7.1 · pantalla de roles y permisos', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Crear / editar rol' }));
     fireEvent.change(screen.getByLabelText(/Nombre del rol/), {
-      target: { value: 'Químico Analista' },
+      target: { value: 'Analista Clínico' },
     });
     fireEvent.click(screen.getByRole('checkbox', { name: /Captura de resultados/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar rol' }));
 
     await waitFor(() =>
       expect(crearRol).toHaveBeenCalledWith({
-        name: 'Químico Analista',
+        name: 'Analista Clínico',
         permissions: ['resultados.captura'],
       }),
     );
@@ -169,6 +169,20 @@ describe('HU 7.1 · pantalla de roles y permisos', () => {
       'Ya existe un rol con ese nombre en este laboratorio',
     );
     expect(screen.getByLabelText(/Nombre del rol/)).toHaveValue('Químico analista');
+  });
+
+  it('muestra juntos los problemas del formulario y detecta el nombre repetido sin llamar al servidor', async () => {
+    render(<RolesPage />);
+    await screen.findByRole('button', { name: /Químico analista/ });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crear / editar rol' }));
+    fireEvent.change(screen.getByLabelText(/Nombre del rol/), { target: { value: '  QUIMICO   analista ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar rol' }));
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent('Ya existe un rol con ese nombre en este laboratorio');
+    expect(alerta).toHaveTextContent('Selecciona al menos un permiso');
+    expect(crearRol).not.toHaveBeenCalled();
   });
 
   it('consulta el historial de cambios bajo demanda', async () => {

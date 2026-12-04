@@ -176,7 +176,7 @@ describe('Plan de pruebas Sprint 4 · HU 7.1 (interfaz)', () => {
     expect(screen.getByRole('checkbox', { name: /Captura de resultados/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Estudios y rangos/ })).not.toBeChecked();
     expect(
-      screen.getByText('Al guardar, el cambio se aplica de inmediato a los 1 usuarios con este rol.'),
+      screen.getByText('Al guardar, el cambio se aplica de inmediato al usuario con este rol.'),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Estudios y rangos/ }));
@@ -219,12 +219,14 @@ describe('Plan de pruebas Sprint 4 · HU 7.1 (interfaz)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar rol' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('El nombre del rol es obligatorio');
 
-    // Paso 2b: nombre existente sin ningún permiso seleccionado.
+    // Paso 2b: nombre existente sin ningún permiso: se avisan los dos problemas juntos (BUG-S4-06).
     escribirNombre('Químico Analista');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar rol' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Selecciona al menos un permiso');
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent('Selecciona al menos un permiso');
+    expect(alerta).toHaveTextContent('Ya existe un rol con ese nombre en este laboratorio');
 
-    // Paso 2c: nombre existente con un permiso: el servidor rechaza por unicidad.
+    // Paso 2c: nombre existente con un permiso: se detecta antes de enviar.
     fireEvent.click(screen.getByRole('checkbox', { name: /Captura de resultados/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar rol' }));
 
@@ -233,7 +235,7 @@ describe('Plan de pruebas Sprint 4 · HU 7.1 (interfaz)', () => {
     );
 
     // No se crea el rol y el formulario conserva lo capturado.
-    expect(crearRol).toHaveBeenCalledTimes(1);
+    expect(crearRol).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Nuevo rol' })).toBeInTheDocument();
     expect(screen.getByLabelText(/Nombre del rol/)).toHaveValue('Químico Analista');
     expect(screen.getByRole('checkbox', { name: /Captura de resultados/ })).toBeChecked();

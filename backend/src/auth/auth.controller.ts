@@ -7,6 +7,9 @@ import { Publico } from './decoradores/publico.decorator';
 import { UsuarioActual } from './decoradores/usuario-actual.decorator';
 import type { SesionActiva } from './dominio/sesion';
 
+// Mismo formato que exige el alta de usuarios (HU 7.2).
+const USUARIO_VALIDO = /^[a-z0-9._-]{3,40}$/;
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
@@ -17,9 +20,11 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   async login(@Body() body: Record<string, unknown>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const correo = typeof body?.usuario === 'string' ? body.usuario.trim().toLowerCase() : '';
-    if (correo.length > 150 || !isEmail(correo) || typeof body?.clave !== 'string' ||
+    // HU 7.2/7.5: se entra con el correo o con el usuario que el administrador capturó al crear la cuenta.
+    const valido = correo.includes('@') ? isEmail(correo) : USUARIO_VALIDO.test(correo);
+    if (correo.length > 150 || !valido || typeof body?.clave !== 'string' ||
         !body.clave.length || body.clave.length > 256 || Object.keys(body).length !== 2) {
-      throw new BadRequestException('Ingresa un correo y una contraseña válidos.');
+      throw new BadRequestException('Ingresa tu usuario o correo y una contraseña válidos.');
     }
     return this.responder(await this.auth.login(correo, body.clave, req.ip ?? ''), res);
   }

@@ -130,6 +130,7 @@ export class CobroPrismaRepository implements CobroRepository {
 
     return {
       id: order.id,
+      folio: order.folio,
       status: order.status,
       patient: {
         id: order.patient.id,

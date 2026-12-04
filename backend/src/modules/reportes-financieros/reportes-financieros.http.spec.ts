@@ -81,4 +81,15 @@ describe('API de reportes financieros (HU 9.1)', () => {
 
     expect((await request(server).get(`/api/reports/finance/export?${QUERY}&format=doc`).set(ADMIN)).status).toBe(400);
   });
+
+  it('CP-9.1-N: un periodo sin cobros se exporta como «sin movimientos», no como caída del 100%', async () => {
+    const respuesta = await request(app.getHttpServer())
+      .get('/api/reports/finance?from=2027-03-01&to=2027-03-31&granularity=monthly')
+      .set(ADMIN);
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.resumen.ingresos).toBe(0);
+    const html = new ExportadorDePrueba().html(respuesta.body);
+    expect(html).toContain('Sin movimientos en este periodo');
+    expect(html).not.toContain('-100');
+  });
 });

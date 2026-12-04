@@ -120,7 +120,7 @@ describe('Plan de pruebas Sprint 4 · HU 7.2 (interfaz)', () => {
         return { data: sesionActual };
       }
       if (url === '/users') return { data: { total: usuarios.length, activos: usuarios.length, usuarios } };
-      if (url === '/branches') return { data: [{ id: 10, name: 'Matriz Centro' }] };
+      if (url === '/accesos/sucursales') return { data: { sucursales: [{ id: 10, name: 'Matriz Centro' }], empleados: [] } };
       throw new Error(`GET inesperado: ${url}`);
     });
 
@@ -190,7 +190,7 @@ describe('Plan de pruebas Sprint 4 · HU 7.2 (interfaz)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     await screen.findByRole('heading', { name: 'Iniciar sesión' });
 
-    llenarCampo(/Usuario \(correo/, 'recepcion1@santalucia.demo');
+    llenarCampo(/Usuario o correo/, 'recepcion1@santalucia.demo');
     llenarCampo('Contraseña', 'Recep2026Segura!');
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
@@ -255,7 +255,7 @@ describe('Plan de pruebas Sprint 4 · HU 7.2 (interfaz)', () => {
   it('CP-7.2-N · impide crear usuario duplicado "recepcion1" y exige rol obligatorio sin registrar la cuenta', async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === '/auth/sesion') return { data: SESION_ADMIN };
-      if (url === '/branches') return { data: [{ id: 10, name: 'Matriz Centro' }] };
+      if (url === '/accesos/sucursales') return { data: { sucursales: [{ id: 10, name: 'Matriz Centro' }], empleados: [] } };
       throw new Error(`GET inesperado: ${url}`);
     });
     vi.mocked(api.post).mockRejectedValue({
@@ -291,7 +291,9 @@ describe('Plan de pruebas Sprint 4 · HU 7.2 (interfaz)', () => {
   it('CP-7.2-N (validación simultánea en interfaz) · al capturar "recepcion1" sin rol notifica tanto usuario en uso como rol obligatorio', async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === '/auth/sesion') return { data: SESION_ADMIN };
-      if (url === '/branches') return { data: [{ id: 10, name: 'Matriz Centro' }] };
+      if (url === '/accesos/sucursales') return { data: { sucursales: [{ id: 10, name: 'Matriz Centro' }], empleados: [] } };
+      // Precondición: "recepcion1" ya existe.
+      if (url === '/users') return { data: { total: 1, activos: 1, usuarios: [USUARIO_RECEPCION_1] } };
       throw new Error(`GET inesperado: ${url}`);
     });
     window.history.replaceState({}, '', '/administracion/usuarios/nuevo');

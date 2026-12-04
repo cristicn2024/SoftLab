@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
-import { api, mensajeDeError } from '../compartido/api';
+import { api, CLAVE_MOTIVO_LOGIN, mensajeDeError } from '../compartido/api';
 import { useSesion, type DatosSesion } from '../compartido/sesionContext';
 import { panelInicial } from '../compartido/layout/menu';
 import './login.css';
@@ -9,13 +9,26 @@ import './login.css';
 type Sucursal = { id: number; name: string };
 type Respuesta = { sesion: DatosSesion } | { sucursales: Sucursal[] };
 
+function leerMotivo(): string {
+  try {
+    return sessionStorage.getItem(CLAVE_MOTIVO_LOGIN) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export function LoginPage() {
   const { sesion, cargando, establecer } = useSesion();
   const [usuario, setUsuario] = useState('');
   const [clave, setClave] = useState('');
   const [sucursales, setSucursales] = useState<Sucursal[]>([]);
   const [sucursal, setSucursal] = useState('');
-  const [error, setError] = useState('');
+  // Si la sesión se cortó porque desactivaron la cuenta, se explica aquí una sola vez.
+  const [error, setError] = useState(leerMotivo);
+  useEffect(() => {
+    // El motivo se muestra una sola vez: se borra después de leerlo.
+    try { sessionStorage.removeItem(CLAVE_MOTIVO_LOGIN); } catch { /* sin almacenamiento */ }
+  }, []);
   const [ocupado, setOcupado] = useState(false);
 
   if (cargando) return <main role="status">Verificando sesión…</main>;
@@ -56,7 +69,7 @@ export function LoginPage() {
           <option value="">Elige dónde vas a trabajar</option>
           {sucursales.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select></label> : <>
-        <label>Usuario (correo electrónico)<input type="email" autoComplete="username" required maxLength={150}
+        <label>Usuario o correo electrónico<input type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={150}
           value={usuario} onChange={e => setUsuario(e.target.value)} disabled={ocupado}/></label>
         <label>Contraseña<input type="password" autoComplete="current-password" required maxLength={256}
           value={clave} onChange={e => setClave(e.target.value)} disabled={ocupado}/></label>

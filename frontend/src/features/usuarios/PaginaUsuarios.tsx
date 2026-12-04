@@ -11,7 +11,7 @@ import './usuarios.css'
 
 // HU 7.6 · Lista de cuentas con su estatus. Desactivar no borra: bloquea el acceso.
 
-export type AvisoDeEstatus = { tipo: 'desactivado' | 'reactivado' | 'creado'; usuario: string }
+export type AvisoDeEstatus = { tipo: 'desactivado' | 'reactivado' | 'creado'; usuario: string; correo?: string }
 
 const TEXTO_AVISO: Record<AvisoDeEstatus['tipo'], { titulo: string; detalle: string }> = {
   desactivado: {
@@ -24,7 +24,7 @@ const TEXTO_AVISO: Record<AvisoDeEstatus['tipo'], { titulo: string; detalle: str
   },
   creado: {
     titulo: 'creado',
-    detalle: 'Ya puede iniciar sesión y verá solo los módulos de su rol.',
+    detalle: 'Ya puede iniciar sesión con su usuario y verá solo los módulos de su rol.',
   },
 }
 
@@ -175,7 +175,10 @@ export default function PaginaUsuarios() {
             <strong>
               Usuario {TEXTO_AVISO[aviso.tipo].titulo} · {aviso.usuario}
             </strong>
-            <p>{TEXTO_AVISO[aviso.tipo].detalle}</p>
+            <p>
+              {TEXTO_AVISO[aviso.tipo].detalle}
+              {aviso.correo ? ` También puede entrar con el correo ${aviso.correo}.` : ''}
+            </p>
           </div>
         </div>
       )}

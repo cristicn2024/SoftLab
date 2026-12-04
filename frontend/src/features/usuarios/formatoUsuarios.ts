@@ -38,11 +38,19 @@ export type DatosDelFormulario = {
 export type ErroresDelFormulario = Partial<Record<keyof DatosDelFormulario, string>>
 
 /** Mismas reglas que el backend, para avisar antes de enviar. */
-export function validarFormulario(datos: DatosDelFormulario, rolEsAdministrador: boolean): ErroresDelFormulario {
+export function validarFormulario(
+  datos: DatosDelFormulario,
+  rolEsAdministrador: boolean,
+  usuariosExistentes: string[] = [],
+): ErroresDelFormulario {
   const errores: ErroresDelFormulario = {}
+  const usuario = datos.usuario.trim().toLowerCase()
   if (datos.nombre.trim().length < 3) errores.nombre = 'Escribe el nombre completo.'
-  if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(datos.usuario.trim().toLowerCase())) {
+  if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(usuario)) {
     errores.usuario = 'De 3 a 40 caracteres: letras, números, punto, guion o guion bajo.'
+  } else if (usuariosExistentes.includes(usuario)) {
+    // Se avisa junto con los demás errores; el backend lo vuelve a comprobar al guardar.
+    errores.usuario = 'Ya existe una cuenta con ese usuario.'
   }
   if (datos.clave.length < LARGO_MINIMO_CLAVE) errores.clave = `Mínimo ${LARGO_MINIMO_CLAVE} caracteres.`
   if (datos.confirmar !== datos.clave) errores.confirmar = 'Las contraseñas no coinciden.'

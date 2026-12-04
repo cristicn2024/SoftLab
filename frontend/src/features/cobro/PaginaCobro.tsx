@@ -136,7 +136,7 @@ export default function PaginaCobro() {
           pagos={datos.pagos}
           factura={datos.factura}
           bitacora={datos.bitacora}
-          folioTicket={'T-' + orden.folio.slice(3)}
+          folioTicket={'T-' + orden.folio.replace(/^[A-Z]+-/, '')}
           puedeCancelar={puedeAutorizar}
           usuario={sesion.nombre}
           enviando={enviando}

@@ -6,6 +6,8 @@ export interface CuentaGuardada {
   tenantId: number;
   branchId: number | null;
   branchName: string | null;
+  /** HU 7.3: sucursales adicionales asignadas en «Acceso por sucursal». */
+  extraBranchNames?: string[];
   fullName: string;
   email: string;
   passwordHash: string;

@@ -47,6 +47,13 @@ test('el cobro muestra total, saldo y conceptos', async () => {
   assert.equal(billing.resultsDelivered, false);
 });
 
+test('el cobro usa el folio real de la orden para que coincida con el ticket y la bitácora', async () => {
+  const repository = new FakeRepository();
+  repository.add(1, { ...order(7), folio: 'ORD-20261204-0011' });
+  const billing = await new CobroService(repository).getBilling(1, 7, TODAY);
+  assert.equal(billing.folio, 'ORD-20261204-0011');
+});
+
 test('una orden de otro laboratorio o inexistente da 404', async () => {
   const { service } = setup();
   await assert.rejects(service.getBilling(1, 5, TODAY), BillingOrderNotFoundError);

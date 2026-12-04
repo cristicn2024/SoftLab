@@ -8,7 +8,7 @@ import { listarRoles } from '../../services/roles'
 import type { Rol } from '../../services/roles'
 import { validarFormulario } from './formatoUsuarios'
 import type { DatosDelFormulario, ErroresDelFormulario } from './formatoUsuarios'
-import { crearUsuario, listarSucursales } from './usuariosApi'
+import { crearUsuario, listarSucursales, listarUsuarios } from './usuariosApi'
 import type { Sucursal } from './usuariosApi'
 import './usuarios.css'
 
@@ -21,6 +21,7 @@ export default function PaginaNuevoUsuario() {
   const navigate = useNavigate()
   const [roles, setRoles] = useState<Rol[] | null>(null)
   const [sucursales, setSucursales] = useState<Sucursal[]>([])
+  const [usuariosExistentes, setUsuariosExistentes] = useState<string[]>([])
   const [errorCarga, setErrorCarga] = useState('')
   const [datos, setDatos] = useState<DatosDelFormulario>(VACIO)
   const [errores, setErrores] = useState<ErroresDelFormulario>({})
@@ -29,11 +30,12 @@ export default function PaginaNuevoUsuario() {
 
   useEffect(() => {
     let vigente = true
-    Promise.all([listarRoles(), listarSucursales()])
-      .then(([listaRoles, listaSucursales]) => {
+    Promise.all([listarRoles(), listarSucursales(), listarUsuarios().catch(() => null)])
+      .then(([listaRoles, listaSucursales, listaUsuarios]) => {
         if (!vigente) return
         setRoles(listaRoles)
         setSucursales(listaSucursales)
+        setUsuariosExistentes(listaUsuarios?.usuarios.map((usuario) => usuario.username) ?? [])
       })
       .catch((error: unknown) => {
         if (vigente) setErrorCarga(mensajeDeError(error))
@@ -53,7 +55,7 @@ export default function PaginaNuevoUsuario() {
 
   async function guardar(evento: FormEvent) {
     evento.preventDefault()
-    const encontrados = validarFormulario(datos, rolEsAdministrador)
+    const encontrados = validarFormulario(datos, rolEsAdministrador, usuariosExistentes)
     setErrores(encontrados)
     if (Object.keys(encontrados).length > 0) return
 
@@ -67,7 +69,7 @@ export default function PaginaNuevoUsuario() {
         roleId: Number(datos.roleId),
         branchId: rolEsAdministrador || datos.branchId === '' ? undefined : Number(datos.branchId),
       })
-      navigate('/administracion/usuarios', { state: { aviso: { tipo: 'creado', usuario: creado.username } } })
+      navigate('/administracion/usuarios', { state: { aviso: { tipo: 'creado', usuario: creado.username, correo: creado.email } } })
     } catch (error) {
       setErrorServidor(mensajeDeError(error))
     } finally {

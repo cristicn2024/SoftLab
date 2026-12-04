@@ -15,6 +15,7 @@ import type {
 const CON_SUCURSAL = {
   branch: { select: { name: true } },
   assignedRole: { select: { name: true } },
+  extraBranches: { select: { branch: { select: { name: true, tenantId: true } } } },
 } satisfies Prisma.UserInclude;
 type UsuarioConSucursal = Prisma.UserGetPayload<{ include: typeof CON_SUCURSAL }>;
 
@@ -24,6 +25,7 @@ function aCuenta(fila: UsuarioConSucursal): CuentaGuardada {
     tenantId: fila.tenantId,
     branchId: fila.branchId,
     branchName: fila.branch?.name ?? null,
+    extraBranchNames: fila.extraBranches.filter((extra) => extra.branch.tenantId === fila.tenantId).map((extra) => extra.branch.name),
     fullName: fila.fullName,
     email: fila.email,
     passwordHash: fila.passwordHash,

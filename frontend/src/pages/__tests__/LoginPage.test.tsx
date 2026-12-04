@@ -12,7 +12,7 @@ vi.mock('../OrderCapturePage', () => ({ OrderCapturePage: () => <h1>Nueva orden<
 vi.mock('../../features/lista-de-trabajo/PaginaListaDeTrabajo', () => ({ default: () => <h1>Lista de trabajo</h1> }));
 
 async function ingresar() {
-  const usuario = await screen.findByLabelText(/Usuario \(correo/);
+  const usuario = await screen.findByLabelText(/Usuario o correo/);
   fireEvent.change(usuario, { target: { value: 'gael@example.com' } });
   fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave de prueba' } });
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
@@ -72,5 +72,23 @@ describe('HU 7.5 – acceso al panel', () => {
     expect(screen.getByRole('button', { name: 'Verificando…' })).toBeDisabled();
     rechazar({ isAxiosError: true, response: { data: { error: { mensaje: 'Usuario o contraseña incorrectos' } } } });
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Usuario o contraseña incorrectos'));
+  });
+
+  it('permite entrar con el usuario que dio de alta el administrador, sin el dominio (HU 7.2)', async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { sesion: usuarioQA } });
+    render(<App />);
+    const usuario = await screen.findByLabelText(/Usuario o correo/);
+    expect(usuario).toHaveAttribute('type', 'text');
+    fireEvent.change(usuario, { target: { value: 'recepcion1' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave de prueba' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/auth/login', { usuario: 'recepcion1', clave: 'clave de prueba' }));
+  });
+
+  it('explica que la cuenta fue desactivada cuando se cortó la sesión (HU 7.6)', async () => {
+    sessionStorage.setItem('softlab.motivo-login', 'Esta cuenta fue desactivada. Si es un error, contacta al administrador del laboratorio.');
+    render(<App />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta cuenta fue desactivada');
+    expect(sessionStorage.getItem('softlab.motivo-login')).toBeNull();
   });
 });

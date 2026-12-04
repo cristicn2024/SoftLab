@@ -23,8 +23,12 @@ local ni publicar credenciales en el repositorio.
 ## Frontend
 
 - Root Directory: `/frontend`. Railway detecta el Dockerfile.
-- `VITE_API_URL`: `https://DOMINIO-DEL-BACKEND/api`.
-- Usa dominios HTTPS del mismo sitio para el frontend y la API.
+- `VITE_API_URL`: `/api`. Nginx reenvía `/api` al backend por la red privada, así
+  el navegador ve la API en el mismo sitio que el frontend. Los subdominios de
+  `up.railway.app` cuentan como sitios distintos y la cookie de sesión usa
+  `SameSite=Strict`, por lo que llamar directo al dominio del backend rompe el login.
+- `API_UPSTREAM`: `http://backend.railway.internal:4000`.
+- En el backend, `ORIGENES_PERMITIDOS` debe contener el dominio HTTPS del frontend.
 - Generar dominio HTTPS con puerto destino 80 (Nginx).
 - Las variables VITE se incorporan al compilar: redesplegar si cambian.
 

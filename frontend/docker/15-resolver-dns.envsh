@@ -1,0 +1,12 @@
+#!/bin/sh
+# Exporta NGINX_RESOLVER con los servidores DNS del contenedor (de /etc/resolv.conf) para que
+# nginx.conf vuelva a resolver el nombre del backend en cada petición. Sin esto Nginx resuelve
+# backend.railway.internal una sola vez al arrancar y, cuando el backend se redespliega con otra
+# IP interna, /api responde 504 hasta reiniciar el frontend.
+# Las direcciones IPv6 (como las de la red privada de Railway) van entre corchetes, como pide Nginx.
+NGINX_RESOLVER=$(awk 'BEGIN { ORS = " " } $1 == "nameserver" { if ($2 ~ ":") print "[" $2 "]"; else print $2 }' /etc/resolv.conf)
+NGINX_RESOLVER="${NGINX_RESOLVER% }"
+# Docker Compose usa su DNS interno en 127.0.0.11; sirve de respaldo si no hubiera ninguno.
+[ -n "$NGINX_RESOLVER" ] || NGINX_RESOLVER=127.0.0.11
+export NGINX_RESOLVER
+echo "15-resolver-dns: resolver de Nginx = $NGINX_RESOLVER"

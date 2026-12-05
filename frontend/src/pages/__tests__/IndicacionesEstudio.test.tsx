@@ -1,88 +1,21 @@
 import { screen, fireEvent, act, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-import { OrderCapturePage } from '../OrderCapturePage';
 import { api } from '../../services/api';
-import { renderConUsuario } from '../../test/usuario';
+import { capturarHastaIndicaciones, simularApi, vistaPrevia as preview } from '../../test/nuevaOrden';
 
 vi.mock('../../services/api');
 
-const PACIENTE = {
-  id: 1,
-  firstName: 'Ana',
-  lastName: 'QA',
-  patientCode: 'P-1',
-  birthDate: '1990-01-01',
-  gender: 'F',
-};
-
-const ESTUDIO = {
-  id: 10,
-  type: 'TEST',
-  code: 'GLU',
-  name: 'Glucosa en ayuno',
-  price: 250,
-  genderRestriction: 'BOTH',
-  includedTestIds: [10],
-};
-
-function preview(overrides: Record<string, unknown> = {}) {
-  return {
-    patientGender: 'F',
-    indications: {
-      studies: [{ id: 10, code: 'GLU', name: 'Glucosa en ayuno' }],
-      muestras: [],
-      ayunos: [{ horas: 8, texto: 'Ayuno 8 horas', estudios: ['Glucosa en ayuno'] }],
-      preparacion: [],
-      medicamentos: [],
-      adicionales: [],
-      conflictos: [],
-      externos: [],
-      ...overrides,
-    },
-    incompatibleStudies: [],
-  };
+// La Nueva orden es un asistente: las indicaciones se revisan en su propio paso, después de Estudios.
+async function capturarOrden(previewData = preview()) {
+  simularApi({ preview: previewData });
+  await capturarHastaIndicaciones();
 }
 
-async function capturarOrden(previewData = preview()) {
-  (api.get as any).mockImplementation((url: string) => {
-    if (url.includes('/patients')) return Promise.resolve({ data: [PACIENTE] });
-    if (url.includes('/branches')) return Promise.resolve({ data: [{ id: 1, name: 'Sucursal Central' }] });
-    if (url.includes('/doctors')) return Promise.resolve({ data: [] });
-    if (url.includes('/check-open')) return Promise.resolve({ data: { hasOpenOrder: false } });
-    if (url.includes('/concepts/search')) return Promise.resolve({ data: [ESTUDIO] });
-    return Promise.resolve({ data: [] });
-  });
-
-  (api.post as any).mockImplementation((url: string) => {
-    if (url.includes('/indications/preview')) return Promise.resolve({ data: previewData });
-    if (url === '/orders') {
-      return Promise.resolve({ data: { folio: 'ORD-20261119-0001', shipmentFolios: [] } });
-    }
-    return Promise.resolve({ data: {} });
-  });
-
-  renderConUsuario(<OrderCapturePage />);
-
-  fireEvent.change(screen.getByPlaceholderText('Buscar por nombre o clave'), {
-    target: { value: 'Ana' },
-  });
+async function confirmarOrden() {
+  fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
   await act(async () => { await Promise.resolve(); });
-
-  fireEvent.change(screen.getByRole('combobox', { name: 'Seleccionar paciente' }), {
-    target: { value: '1' },
-  });
-  await act(async () => { await Promise.resolve(); });
-
-  fireEvent.change(screen.getByPlaceholderText('Busca por clave o nombre'), {
-    target: { value: 'GLU' },
-  });
-  await act(async () => { await Promise.resolve(); });
-
-  const resultado = await screen.findByText((_, element) =>
-    element?.tagName.toLowerCase() === 'li' && (element.textContent ?? '').includes('[GLU]')
-  );
-  fireEvent.click(resultado);
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y continuar al cobro' }));
   await act(async () => { await Promise.resolve(); });
 }
 
@@ -93,7 +26,7 @@ describe('HU 5.2 · Indicaciones del Estudio', () => {
     vi.clearAllMocks();
   });
 
-  it('1. muestra de inmediato el panel con las indicaciones al agregar el estudio', async () => {
+  it('1. muestra el panel con las indicaciones en el paso Indicaciones al agregar el estudio', async () => {
     await capturarOrden();
     const panel = await screen.findByRole('region', PANEL);
 
@@ -133,19 +66,17 @@ describe('HU 5.2 · Indicaciones del Estudio', () => {
     expect(within(panel).getByText(/12 horas/)).toBeInTheDocument();
   });
 
-  it.skip('4. confirma con F2 que informó al paciente y registra la confirmación al cerrar', async () => {
+  it('4. confirma con F2 que informó al paciente y registra la confirmación al cerrar', async () => {
     await capturarOrden(preview({ conflictos: ['El paciente no cumplió el ayuno'] }));
     const panel = await screen.findByRole('region', PANEL);
     const confirmacion = within(panel).getByRole('checkbox', { name: /Confirmo que revisé/i });
 
-    fireEvent.keyDown(screen.getByPlaceholderText('Busca por clave o nombre'), { key: 'F2' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Siguiente' }), { key: 'F2' });
     await act(async () => { await Promise.resolve(); });
 
     expect(confirmacion).toBeChecked();
 
-    vi.spyOn(window, 'alert').mockImplementation(() => {});
-    fireEvent.click(screen.getByRole('button', { name: 'Continuar al cobro' }));
-    await act(async () => { await Promise.resolve(); });
+    await confirmarOrden();
 
     const envio = (api.post as any).mock.calls.find(([url]: [string]) => url === '/orders');
     expect(envio?.[1]).toMatchObject({ reviewedInstructionConflicts: true });
@@ -177,9 +108,7 @@ describe('HU 5.2 · Indicaciones del Estudio', () => {
 
     fireEvent.change(observacion, { target: { value: 'Paciente no ayunó' } });
     fireEvent.click(within(panel).getByRole('checkbox', { name: /Confirmo que revisé/i }));
-    vi.spyOn(window, 'alert').mockImplementation(() => {});
-    fireEvent.click(screen.getByRole('button', { name: 'Continuar al cobro' }));
-    await act(async () => { await Promise.resolve(); });
+    await confirmarOrden();
 
     const envio = (api.post as any).mock.calls.find(([url]: [string]) => url === '/orders');
     expect(JSON.stringify(envio?.[1] ?? {})).toContain('Paciente no ayunó');

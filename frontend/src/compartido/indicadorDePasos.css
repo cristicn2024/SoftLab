@@ -1,0 +1,134 @@
+/* Indicador de pasos de los asistentes (wizard). Usa las variables de color de layout.css (--sl-*). */
+
+.ip-indicador {
+  margin: 0 0 24px;
+}
+
+.ip-contador {
+  margin: 0 0 16px;
+  color: var(--sl-secundario, #68716f);
+  font: 11px 'DM Mono', ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ip-pasos {
+  display: grid;
+  grid-template-columns: repeat(var(--ip-total, 1), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ip-paso {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+/* Línea que une cada paso con el anterior; se pinta con el acento cuando ya se llegó a él. */
+.ip-paso + .ip-paso::before {
+  content: '';
+  position: absolute;
+  top: 17px;
+  left: calc(-50% + 24px);
+  right: calc(50% + 24px);
+  height: 2px;
+  background: var(--sl-linea, #d7d1c4);
+  transition: background-color 0.3s ease;
+}
+
+.ip-paso.ip-completo::before,
+.ip-paso.ip-actual::before {
+  background: var(--sl-acento, #20563f);
+}
+
+.ip-paso button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.ip-paso button:disabled {
+  cursor: default;
+}
+
+.ip-paso button:focus-visible {
+  outline: 2px solid var(--sl-acento, #20563f);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.ip-circulo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--sl-linea, #d7d1c4);
+  border-radius: 50%;
+  background: var(--sl-superficie, #fbfaf6);
+  color: var(--sl-secundario, #68716f);
+  font-weight: 700;
+  font-size: 14px;
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.ip-paso button:not(:disabled):hover .ip-circulo {
+  border-color: var(--sl-acento, #20563f);
+}
+
+.ip-actual .ip-circulo {
+  border-color: var(--sl-acento, #20563f);
+  background: var(--sl-acento, #20563f);
+  color: #fff;
+  box-shadow: 0 0 0 4px rgb(32 86 63 / 15%);
+}
+
+.ip-completo .ip-circulo {
+  border-color: var(--sl-acento, #20563f);
+  background: #e6efe9;
+  color: var(--sl-acento, #20563f);
+}
+
+.ip-texto b {
+  display: block;
+  color: var(--sl-texto, #1d2425);
+  font-size: 13px;
+}
+
+.ip-texto small {
+  display: block;
+  margin-top: 2px;
+  color: var(--sl-secundario, #68716f);
+  font-size: 11px;
+}
+
+.ip-pendiente .ip-texto b {
+  color: var(--sl-secundario, #68716f);
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .ip-texto small {
+    display: none;
+  }
+
+  .ip-texto b {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ip-paso + .ip-paso::before,
+  .ip-circulo {
+    transition: none;
+  }
+}

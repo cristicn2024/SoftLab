@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useSesionActiva } from '../compartido/sesionContext';
+import { IndicadorDePasos, type PasoAsistente } from '../compartido/IndicadorDePasos';
+import './OrderCapturePage.css';
 
 interface Concept {
   id: number;
@@ -30,6 +33,24 @@ interface OrderPreview {
   incompatibleStudies: { testId: number; code: string; name: string; reason: string }[];
 }
 
+interface OrdenCreada { folio: string; orderId?: number; shipmentFolios?: string[] }
+
+// Pasos del asistente de captura. El orden importa: cada paso se valida antes de pasar al siguiente.
+const PASOS: PasoAsistente[] = [
+  { titulo: 'Paciente', descripcion: 'Sucursal y paciente' },
+  { titulo: 'Médico', descripcion: 'Médico solicitante' },
+  { titulo: 'Estudios', descripcion: 'Estudios y perfiles' },
+  { titulo: 'Indicaciones', descripcion: 'Preparación del paciente' },
+  { titulo: 'Confirmación', descripcion: 'Resumen y cobro' },
+];
+const PASO_PACIENTE = 0;
+const PASO_MEDICO = 1;
+const PASO_ESTUDIOS = 2;
+const PASO_INDICACIONES = 3;
+const PASO_CONFIRMACION = 4;
+
+const ROLES_CON_EXCEPCION = ['admin', 'Administradora', 'Administrador'];
+
 function avisoDeExterno(externo: { code: string; name: string; laboratorio: string; dias: number | null }): string {
   let texto = `${externo.code} · ${externo.name} se envía a ${externo.laboratorio}. El resultado puede tardar más`;
   if (externo.dias === 1) texto = `${texto} (entrega estimada: 1 día)`;
@@ -47,13 +68,33 @@ function mensajeDelServidor(error: unknown, porDefecto: string): string {
   return porDefecto;
 }
 
-function textoDeEnvios(folios: string[] | undefined): string {
-  if (folios === undefined || folios.length === 0) return '';
-  return `\nÓrdenes de envío a laboratorio externo: ${folios.join(', ')}`;
+function textoDeSexo(gender: Patient['gender']): string {
+  if (gender === 'F') return 'Femenino';
+  if (gender === 'M') return 'Masculino';
+  return 'Sexo no determinado';
+}
+
+function moneda(cantidad: number): string {
+  return `$${cantidad.toFixed(2)}`;
+}
+
+function sinIndicaciones(preview: OrderPreview): boolean {
+  const i = preview.indications;
+  return [i.muestras, i.ayunos, i.preparacion, i.medicamentos, i.adicionales, i.conflictos, i.externos ?? [], preview.incompatibleStudies]
+    .every((lista) => lista.length === 0);
 }
 
 export const OrderCapturePage: React.FC = () => {
   const sesion = useSesionActiva()
+  const puedeAutorizarExcepcion = ROLES_CON_EXCEPCION.includes(sesion.rol);
+
+  // Asistente
+  const [paso, setPaso] = useState<number>(PASO_PACIENTE);
+  const [intentoAvanzar, setIntentoAvanzar] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [errorEnvio, setErrorEnvio] = useState('');
+  const [ordenCreada, setOrdenCreada] = useState<OrdenCreada | null>(null);
+
   const [patient, setPatient] = useState<Patient | null>(null);
   const [patientSearch, setPatientSearch] = useState('');
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -67,11 +108,12 @@ export const OrderCapturePage: React.FC = () => {
   // Médicos y Selección
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>('particular');
-  const [showDoctorModal, setShowDoctorModal] = useState<boolean>(false);
+  const [showDoctorForm, setShowDoctorForm] = useState<boolean>(false);
   const [newDoctorName, setNewDoctorName] = useState<string>('');
   const [newDoctorCedula, setNewDoctorCedula] = useState<string>('');
   const [newDoctorSpecialty, setNewDoctorSpecialty] = useState<string>('');
   const [doctorsError, setDoctorsError] = useState<string>('');
+  const [doctorFormError, setDoctorFormError] = useState<string>('');
 
   // Búsqueda Predictiva y Conceptos de la Orden
   const [query, setQuery] = useState<string>('');
@@ -82,6 +124,8 @@ export const OrderCapturePage: React.FC = () => {
   const [openOrderWarning, setOpenOrderWarning] = useState<boolean>(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const patientSearchRef = useRef<HTMLInputElement>(null);
+  const tituloPasoRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     api.get('/branches').then((res) => {
@@ -113,7 +157,7 @@ export const OrderCapturePage: React.FC = () => {
   }, [patient?.id]);
 
   const checkOpenOrder = async () => {
-    if (!patient) return;
+    if (!patient) { setOpenOrderWarning(false); return; }
     try {
       const res = await api.get(`/orders/check-open?patientId=${patient.id}`);
       setOpenOrderWarning(res.data.hasOpenOrder);
@@ -122,8 +166,11 @@ export const OrderCapturePage: React.FC = () => {
     }
   };
 
+  // Las indicaciones se recalculan cada vez que cambian el paciente o los conceptos. Mientras llega
+  // la respuesta no hay vista previa, así el asistente no deja avanzar con indicaciones viejas.
   useEffect(() => {
-    if (!patient || orderItems.length === 0) { setPreview(null); setPreviewError(''); return; }
+    setPreview(null);
+    if (!patient || orderItems.length === 0) { setPreviewError(''); return; }
     let active = true;
     api.post('/orders/indications/preview', { patientId: patient.id, items: orderItems }).then((res) => {
       if (active) { setPreview(res.data); setPreviewError(''); setExceptionReasons({}); setInstructionReviewConfirmed(false); }
@@ -145,7 +192,22 @@ export const OrderCapturePage: React.FC = () => {
     }
   }, [query]);
 
-  // 3. Atajos de Teclado
+  // Al cambiar de paso, el foco va al primer campo útil (o al título del paso) para seguir con teclado.
+  const primerRender = useRef(true);
+  useEffect(() => {
+    if (primerRender.current) { primerRender.current = false; return; }
+    if (ordenCreada) return;
+    if (paso === PASO_PACIENTE) patientSearchRef.current?.focus();
+    else if (paso === PASO_ESTUDIOS) searchInputRef.current?.focus();
+    else tituloPasoRef.current?.focus();
+  }, [paso, ordenCreada]);
+
+  // Tras agregar (o intentar agregar) un concepto, el foco regresa al buscador de estudios.
+  useEffect(() => {
+    if (paso === PASO_ESTUDIOS) searchInputRef.current?.focus();
+  }, [orderItems, warnings, paso]);
+
+  // 3. Atajos de Teclado del buscador de estudios
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -153,67 +215,64 @@ export const OrderCapturePage: React.FC = () => {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setSelectedIndex((prev) => (prev > 0 ? prev - 1 : 0));
-    } else if (e.key === 'Enter' && suggestions.length > 0) {
+    } else if (e.key === 'Enter' && !e.ctrlKey && suggestions.length > 0) {
       e.preventDefault();
       addConcept(suggestions[selectedIndex]);
-    } else if (e.ctrlKey && e.key === 'Enter') {
-      e.preventDefault();
-      if (orderItems.length > 0) handleConfirmOrder();
     }
   };
 
-  // 4. Agregar concepto a la orden con validación de sexo y duplicados
-  
-const addConcept = (concept: Concept) => {
-  const newWarnings: string[] = [];
+  // 4. Agregar concepto a la orden con validación de duplicados y perfiles
+  const addConcept = (concept: Concept) => {
+    const newWarnings: string[] = [];
 
-  // 1. Validar duplicado exacto
-  const isDuplicate = orderItems.some(
-    (i) => i.id === concept.id && i.type === concept.type
-  );
-
-  if (isDuplicate) {
-    setWarnings([
-      `El concepto "${concept.name}" ya fue agregado a la orden.`
-    ]);
-    return;
-  }
-
-  // 2. Validar restricción por sexo
-  // 3. Validar si el estudio ya está incluido en un perfil
-  const alreadyInProfile = orderItems.some((i) =>
-    i.type === 'PROFILE' &&
-    i.includedTestIds.some((tid) =>
-      concept.includedTestIds.includes(tid)
-    )
-  );
-
-  if (alreadyInProfile) {
-    newWarnings.push(
-      `El estudio "${concept.name}" ya está incluido en un perfil de esta orden.`
+    const isDuplicate = orderItems.some(
+      (i) => i.id === concept.id && i.type === concept.type
     );
-  }
 
-  // 4. Actualizar advertencias y orden
-  setWarnings(newWarnings);
-  setOrderItems([...orderItems, concept]);
+    if (isDuplicate) {
+      setWarnings([
+        `El concepto "${concept.name}" ya fue agregado a la orden.`
+      ]);
+      return;
+    }
 
-  // 5. Limpiar búsqueda
-  setQuery('');
-  setSuggestions([]);
+    const alreadyInProfile = orderItems.some((i) =>
+      i.type === 'PROFILE' &&
+      i.includedTestIds.some((tid) =>
+        concept.includedTestIds.includes(tid)
+      )
+    );
 
-  // 6. Regresar el foco al buscador
-  searchInputRef.current?.focus();
-};
+    if (alreadyInProfile) {
+      newWarnings.push(
+        `El estudio "${concept.name}" ya está incluido en un perfil de esta orden.`
+      );
+    }
 
+    setWarnings(newWarnings);
+    setOrderItems([...orderItems, concept]);
+    setQuery('');
+    setSuggestions([]);
+  };
 
   const removeConcept = (index: number) => {
     setOrderItems(orderItems.filter((_, i) => i !== index));
+    setWarnings([]);
+  };
+
+  const selectPatient = (id: number) => {
+    const elegido = patients.find((item) => item.id === id) ?? null;
+    if (elegido?.id === patient?.id) return;
+    setPatient(elegido);
+    // Los estudios dependen del paciente (sexo, incompatibilidades): al cambiarlo se reinician.
+    setOrderItems([]);
+    setWarnings([]);
+    setPreview(null);
   };
 
   // Registrar médico sin salir de la orden
   const handleCreateDoctor = async () => {
-    if (!newDoctorName.trim()) return alert('Ingrese el nombre del médico');
+    if (!newDoctorName.trim()) { setDoctorFormError('Ingresa el nombre del médico.'); return; }
     try {
       const res = await api.post('/doctors/express', {
         name: newDoctorName,
@@ -223,23 +282,100 @@ const addConcept = (concept: Concept) => {
       const created = res.data;
       setDoctors([...doctors, created]);
       setSelectedDoctorId(String(created.id));
-      setShowDoctorModal(false);
+      setShowDoctorForm(false);
+      setDoctorFormError('');
       setNewDoctorName('');
       setNewDoctorCedula('');
       setNewDoctorSpecialty('');
     } catch (error) {
-      alert(mensajeDelServidor(error, 'Error al registrar médico'));
+      setDoctorFormError(mensajeDelServidor(error, 'Error al registrar médico'));
     }
   };
 
   const totalAmount = orderItems.reduce((acc, curr) => acc + curr.price, 0);
+  const selectedDoctor = doctors.find((doc) => String(doc.id) === selectedDoctorId);
+  const selectedBranch = branches.find((branch) => branch.id === branchId);
+  const conflictos = preview?.indications.conflictos ?? [];
+
+  // Qué impide terminar un paso; cadena vacía si el paso está completo.
+  const problemaDelPaso = (indice: number): string => {
+    if (indice === PASO_PACIENTE) {
+      if (!branchId) return 'Selecciona la sucursal donde se captura la orden.';
+      if (!patient) return 'Selecciona un paciente para continuar.';
+      return '';
+    }
+    if (indice === PASO_ESTUDIOS) {
+      if (orderItems.length === 0) return 'Agrega al menos un estudio o perfil a la orden.';
+      if (previewError) return previewError;
+      if (!preview) return 'Espera a que se calculen las indicaciones de la orden.';
+      return '';
+    }
+    if (indice === PASO_INDICACIONES) {
+      if (previewError) return previewError;
+      if (!preview) return 'No hay indicaciones calculadas para esta orden.';
+      if (preview.indications.conflictos.length && !instructionReviewConfirmed) return 'Confirma que revisaste las indicaciones con conflicto.';
+      if (preview.incompatibleStudies.length > 0 && !puedeAutorizarExcepcion) return 'La orden tiene estudios incompatibles con el paciente. Solo un administrador puede autorizar la excepción.';
+      if (preview.incompatibleStudies.some((study) => !exceptionReasons[study.testId]?.trim())) return 'Cada estudio incompatible requiere motivo de excepción autorizado.';
+      return '';
+    }
+    return '';
+  };
+
+  // Primer paso anterior a `hasta` que todavía tiene pendientes, o -1 si todos están completos.
+  const primerPasoPendiente = (hasta: number): number => {
+    for (let i = 0; i < hasta; i += 1) if (problemaDelPaso(i)) return i;
+    return -1;
+  };
+
+  const pasoAlcanzable = (indice: number) => indice <= paso || primerPasoPendiente(indice) === -1;
+
+  const irAPaso = (indice: number) => {
+    if (!pasoAlcanzable(indice)) return;
+    setIntentoAvanzar(false);
+    setErrorEnvio('');
+    setPaso(indice);
+  };
+
+  const avanzar = () => {
+    if (problemaDelPaso(paso)) { setIntentoAvanzar(true); return; }
+    setIntentoAvanzar(false);
+    setPaso(Math.min(paso + 1, PASO_CONFIRMACION));
+  };
+
+  const retroceder = () => {
+    setIntentoAvanzar(false);
+    setErrorEnvio('');
+    setPaso(Math.max(paso - 1, PASO_PACIENTE));
+  };
+
+  const reiniciar = () => {
+    setPatient(null);
+    setPatientSearch('');
+    setOrderItems([]);
+    setWarnings([]);
+    setPreview(null);
+    setQuery('');
+    setSelectedDoctorId('particular');
+    setShowDoctorForm(false);
+    setIntentoAvanzar(false);
+    setErrorEnvio('');
+    setOrdenCreada(null);
+    setPaso(PASO_PACIENTE);
+  };
+
+  const cancelar = () => {
+    if ((patient || orderItems.length > 0) && !window.confirm('¿Descartar la orden en captura?')) return;
+    reiniciar();
+  };
 
   const handleConfirmOrder = async () => {
+    if (enviando) return;
+    const pendiente = primerPasoPendiente(PASO_CONFIRMACION);
+    if (pendiente !== -1) { setPaso(pendiente); setIntentoAvanzar(true); return; }
     if (orderItems.length === 0 || !patient || !preview || !branchId) return;
-    if (previewError) { setWarnings([previewError]); return; }
-    if (preview.indications.conflictos.length && !instructionReviewConfirmed) { setWarnings(['Confirma que revisaste las indicaciones con conflicto.']); return; }
     const approvals = preview.incompatibleStudies.map((study) => ({ testId: study.testId, reason: exceptionReasons[study.testId]?.trim() ?? '' }));
-    if (approvals.some((approval) => !approval.reason)) { setWarnings(['Cada estudio incompatible requiere motivo de excepción autorizado.']); return; }
+    setEnviando(true);
+    setErrorEnvio('');
     try {
       const res = await api.post('/orders', {
         patientId: patient.id,
@@ -250,508 +386,317 @@ const addConcept = (concept: Concept) => {
         reviewedInstructionConflicts: instructionReviewConfirmed,
         exceptionApprovals: approvals,
       });
-      alert(`¡Orden capturada exitosamente! Folio: ${res.data.folio}${textoDeEnvios(res.data.shipmentFolios)}`);
-      setOrderItems([]);
-      setWarnings([]);
-      setPreview(null);
+      setOrdenCreada({ folio: res.data.folio, orderId: res.data.orderId, shipmentFolios: res.data.shipmentFolios });
     } catch (error) {
-      alert(mensajeDelServidor(error, 'Error al registrar la orden'));
+      setErrorEnvio(mensajeDelServidor(error, 'Error al registrar la orden'));
+    } finally {
+      setEnviando(false);
     }
   };
 
-  return (
-    <div style={styles.appContainer}>
-          
+  // Ctrl + Enter avanza (o confirma en el último paso); F2 confirma la revisión de indicaciones.
+  const handleWizardKeyDown = (e: React.KeyboardEvent) => {
+    if (ordenCreada) return;
+    if (e.ctrlKey && e.key === 'Enter') {
+      e.preventDefault();
+      if (paso === PASO_CONFIRMACION) handleConfirmOrder();
+      else avanzar();
+    } else if (e.key === 'F2' && paso === PASO_INDICACIONES && conflictos.length > 0) {
+      e.preventDefault();
+      setInstructionReviewConfirmed(true);
+    }
+  };
 
-      <div style={styles.mainLayout}>
-        
+  const mensajePaso = intentoAvanzar ? problemaDelPaso(paso) : '';
 
-        {/* CONTENIDO PRINCIPAL */}
-        <main style={{ ...styles.contentArea, textAlign: 'left' }}>
-          {/* Breadcrumb y Título */}
-          <div style={{ ...styles.breadcrumb, textAlign: 'left' }}>Recepción / Nueva orden</div>
-          <h1 style={{ ...styles.pageTitle, textAlign: 'left' }}>Nueva orden</h1>
-          <p style={{ ...styles.patientMeta, textAlign: 'left' }}>
-            {patient ? `${patient.firstName} ${patient.lastName} · ${patient.patientCode ?? 'Sin clave'} · ${patient.gender === 'F' ? 'Femenino' : patient.gender === 'M' ? 'Masculino' : 'Sexo no determinado'}` : 'Selecciona un paciente para iniciar la orden.'}
-          </p>
+  const encabezadoPaso = (titulo: string, descripcion: string) => (
+    <header className="oc-encabezado">
+      <h2 id="oc-titulo-paso" ref={tituloPasoRef} tabIndex={-1}>{titulo}</h2>
+      <p>{descripcion}</p>
+    </header>
+  );
 
-          <section style={{ ...styles.configCard, textAlign: 'left' }}>
-            <label style={styles.label}>Sucursal
-              <select aria-label="Seleccionar sucursal" value={branchId ?? ''} onChange={(e) => setBranchId(Number(e.target.value) || null)} style={styles.selectInput}>
-                <option value="">Selecciona una sucursal</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-              </select>
-            </label>
-            <label style={styles.label}>Paciente
-              <input value={patientSearch} onChange={(e) => setPatientSearch(e.target.value)} placeholder="Buscar por nombre o clave" style={styles.searchInput} />
-            </label>
-            <select aria-label="Seleccionar paciente" value={patient?.id ?? ''} onChange={(e) => { setPatient(patients.find((item) => item.id === Number(e.target.value)) ?? null); setOrderItems([]); setWarnings([]); setPreview(null); }} style={styles.selectInput}>
-              <option value="">Selecciona un paciente</option>
-              {patients.map((item) => <option key={item.id} value={item.id}>{item.firstName} {item.lastName} · {item.patientCode ?? `#${item.id}`} · {item.gender === 'F' ? 'Femenino' : item.gender === 'M' ? 'Masculino' : 'Sexo no determinado'}</option>)}
-            </select>
-            {patients.length === 0 && <small>No hay pacientes que coincidan con la búsqueda.</small>}
-          </section>
+  const avisoOrdenAbierta = openOrderWarning && (
+    <div className="oc-alerta" role="status">⚠️ El paciente ya cuenta con una orden abierta el día de hoy.</div>
+  );
 
-          {/* ALERTA: ORDEN ABIERTA HOY */}
-          {openOrderWarning && (
-            <div style={styles.alertBanner}>
-              ⚠️ El paciente ya cuenta con una orden abierta el día de hoy.
-            </div>
-          )}
-
-          {/* BLOQUE SUPERIOR DE CONFIGURACIÓN DE LA ORDEN */}
-          <section style={{ ...styles.configCard, textAlign: 'left' }}>
-            <div style={styles.configGrid}>
-              {/* Columna Médico */}
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Médico solicitante</label>
-                <select
-                  value={selectedDoctorId}
-                  onChange={(e) => setSelectedDoctorId(e.target.value)}
-                  style={styles.selectInput}
-                >
-                  <option value="particular">Particular (sin médico)</option>
-                  {doctors.map((doc) => (
-                    <option key={doc.id} value={doc.id}>
-                      {doc.name}
-                    </option>
-                  ))}
-                </select>
-                <span style={styles.fieldNote}>Opcional. Busca o registra al médico sin salir de la orden.</span>
-                {doctorsError && <span role="alert" style={styles.fieldNote}>{doctorsError}</span>}
-              </div>
-
-              {/* Columna Búsqueda Predictiva */}
-              <div style={{ ...styles.formGroup, position: 'relative' }}>
-                <label style={styles.label}>Agregar estudio o perfil</label>
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  disabled={!patient}
-                  placeholder="Busca por clave o nombre"
-                  style={styles.searchInput}
-                />
-                <span style={styles.fieldNote}>
-                  Solo estudios disponibles en Clínica Central con precio vigente. Enter para agregar.
-                </span>
-
-                {/* Autocompletado Floating */}
-                {suggestions.length > 0 && (
-                  <ul style={styles.dropdownList}>
-                    {suggestions.map((item, idx) => (
-                      <li
-                        key={`${item.type}-${item.id}`}
-                        style={{
-                          ...styles.dropdownItem,
-                          backgroundColor: idx === selectedIndex ? '#e2e8f0' : '#ffffff',
-                        }}
-                        onClick={() => addConcept(item)}
-                      >
-                        <strong>[{item.code}]</strong> {item.name} — ${item.price.toFixed(2)} ({item.type})
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              {/* Botón Registrar Médico Express */}
-              <div style={styles.actionCol}>
-                <button style={styles.outlineBtn} onClick={() => setShowDoctorModal(true)}>
-                  Registrar médico
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* ADVERTENCIAS DE VALIDACIÓN */}
-          {warnings.length > 0 && (
-            <div style={styles.warningBox}>
-              {warnings.map((w, i) => (
-                <div key={i}>⚠️ {w}</div>
-              ))}
-            </div>
-          )}
-
-          {previewError && <div role="alert" style={styles.warningBox}>{previewError}</div>}
-          {preview && <section className="instructions" style={styles.configCard} aria-label="Indicaciones preanalíticas">
-            <h2>Indicaciones de preparación</h2>
-            {preview.indications.muestras.map((sample, index) => <p key={`sample-${index}`}><strong>Muestra:</strong> {sample.tipo}{sample.contenedor ? ` · ${sample.contenedor}` : ''}{sample.volumenes.length ? ` · ${sample.volumenes.join(', ')}` : ''} <small>({sample.estudios.join(', ')})</small></p>)}
-            {preview.indications.ayunos.map((fast, index) => <p key={`fast-${index}`}><strong>Ayuno:</strong> {fast.horas == null ? fast.texto : fast.horas === 0 ? 'No se requiere ayuno' : `${fast.horas} horas`} <small>({fast.estudios.join(', ')})</small></p>)}
-            {[...preview.indications.preparacion, ...preview.indications.medicamentos, ...preview.indications.adicionales].map((instruction, index) => <p key={`text-${index}`}>{instruction.texto} <small>({instruction.estudios.join(', ')})</small></p>)}
-            {(preview.indications.externos ?? []).map((externo) => <p role="note" key={`ext-${externo.code}`}><strong>Laboratorio externo:</strong> {avisoDeExterno(externo)}</p>)}
-            {preview.indications.conflictos.map((conflict) => <p role="alert" key={conflict}>Revisión requerida: {conflict}</p>)}
-            {preview.indications.conflictos.length > 0 && <label><input type="checkbox" checked={instructionReviewConfirmed} onChange={(e) => setInstructionReviewConfirmed(e.target.checked)} /> Confirmo que revisé los requisitos configurados con conflicto.</label>}
-            {preview.incompatibleStudies.map((study) => <div role="alert" key={study.testId} style={styles.warningBox}>
-              <strong>{study.code} · {study.name}:</strong> {study.reason}. La orden requiere excepción administrativa.
-              {['admin', 'Administradora', 'Administrador'].includes(sesion.rol) && <label>Motivo de excepción * <textarea required maxLength={500} value={exceptionReasons[study.testId] ?? ''} onChange={(e) => setExceptionReasons({ ...exceptionReasons, [study.testId]: e.target.value })} /></label>}
-            </div>)}
-            <button type="button" onClick={() => window.print()}>Imprimir indicaciones</button>
-          </section>}
-
-          {/* SECCIÓN PRINCIPAL: ESTADO VACÍO (EMPTY STATE) O TABLA DE ESTUDIOS */}
-          <section style={styles.mainCard}>
-            {orderItems.length === 0 ? (
-              <div style={styles.emptyStateContainer}>
-                <div style={styles.emptyStateBox}>
-                  <h3 style={styles.emptyTitle}>Aún no hay estudios en esta orden</h3>
-                  <p style={styles.emptyDesc}>
-                    Busca un estudio o perfil por clave o nombre. Puedes mezclar estudios y perfiles.
-                  </p>
-                  <button
-                    style={styles.greenBtn}
-                    onClick={() => searchInputRef.current?.focus()}
-                  >
-                    Agregar estudio
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div style={styles.tableWrapper}>
-                <table style={styles.orderTable}>
-                  <thead>
-                    <tr>
-                      <th>Clave</th>
-                      <th>Estudio / Perfil</th>
-                      <th>Tipo</th>
-                      <th style={{ textAlign: 'right' }}>Precio</th>
-                      <th style={{ textAlign: 'center' }}>Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orderItems.map((item, idx) => (
-                      <tr key={idx}>
-                        <td><strong>{item.code}</strong></td>
-                        <td>{item.name}</td>
-                        <td>{item.type === 'PROFILE' ? 'Perfil' : 'Estudio'}</td>
-                        <td style={{ textAlign: 'right' }}>${item.price.toFixed(2)}</td>
-                        <td style={{ textAlign: 'center' }}>
-                          <button style={styles.deleteLink} onClick={() => removeConcept(idx)}>
-                            Eliminar
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                <div style={styles.totalRow}>
-                  <strong>Total:</strong>
-                  <span style={styles.totalAmount}>${totalAmount.toFixed(2)}</span>
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* BARRA INFERIOR DE ACCIONES */}
-          <div style={styles.footerBar}>
-            <div style={styles.leftActions}>
-              <button
-                style={{
-                  ...styles.confirmBtn,
-                  backgroundColor: orderItems.length > 0 ? '#1b3b2b' : '#d4d4d4',
-                  cursor: orderItems.length > 0 ? 'pointer' : 'not-allowed',
-                }}
-                disabled={orderItems.length === 0 || !patient || !branchId || !preview || Boolean(previewError) || (preview.indications.conflictos.length > 0 && !instructionReviewConfirmed) || (preview.incompatibleStudies.length > 0 && (!['admin', 'Administradora', 'Administrador'].includes(sesion.rol) || preview.incompatibleStudies.some((study) => !exceptionReasons[study.testId]?.trim())))}
-                onClick={handleConfirmOrder}
-              >
-                Continuar al cobro
-              </button>
-              <span style={{ ...styles.shortcutBadge, textAlign: 'left' }}>Ctrl + Enter</span>
-
-              <button style={styles.cancelBtn} onClick={() => setOrderItems([])}>
-                Cancelar
-              </button>
-            </div>
-
-            <div style={{ ...styles.footerInstructions, textAlign: 'center' }}>
-              Toda la orden se captura con teclado: Tab, Enter para agregar, F2 para confirmar indicaciones.
-            </div>
-          </div>
-        </main>
+  const renderPacientePaso = () => (
+    <>
+      {encabezadoPaso('Paciente', 'Elige la sucursal y busca al paciente por nombre o clave.')}
+      <div className="oc-campos">
+        <label>Sucursal
+          <select aria-label="Seleccionar sucursal" value={branchId ?? ''} onChange={(e) => setBranchId(Number(e.target.value) || null)}>
+            <option value="">Selecciona una sucursal</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+          </select>
+        </label>
+        <label>Buscar paciente
+          <input ref={patientSearchRef} value={patientSearch} onChange={(e) => setPatientSearch(e.target.value)} placeholder="Buscar por nombre o clave" />
+        </label>
+        <label className="oc-ancho">Paciente
+          <select aria-label="Seleccionar paciente" value={patient?.id ?? ''} onChange={(e) => selectPatient(Number(e.target.value))}>
+            <option value="">Selecciona un paciente</option>
+            {patients.map((item) => <option key={item.id} value={item.id}>{item.firstName} {item.lastName} · {item.patientCode ?? `#${item.id}`} · {textoDeSexo(item.gender)}</option>)}
+          </select>
+          {patients.length === 0 && <small>No hay pacientes que coincidan con la búsqueda.</small>}
+        </label>
       </div>
-
-      {/* MODAL EXPRESS: REGISTRAR MÉDICO */}
-      {showDoctorModal && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modalContent}>
-            <h3 style={{ margin: '0 0 16px 0' }}>Registrar médico solicitante</h3>
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Nombre completo *</label>
-              <input
-                type="text"
-                value={newDoctorName}
-                onChange={(e) => setNewDoctorName(e.target.value)}
-                placeholder="Ej. Dr. Roberto Salas"
-                style={styles.searchInput}
-              />
-            </div>
-            <div style={{ ...styles.formGroup, marginTop: '10px' }}>
-              <label style={styles.label}>Cédula profesional</label>
-              <input
-                type="text"
-                value={newDoctorCedula}
-                onChange={(e) => setNewDoctorCedula(e.target.value)}
-                placeholder="Ej. 12345678"
-                style={styles.searchInput}
-              />
-            </div>
-            <div style={{ ...styles.formGroup, marginTop: '10px' }}>
-              <label style={styles.label}>Especialidad</label>
-              <input
-                type="text"
-                value={newDoctorSpecialty}
-                onChange={(e) => setNewDoctorSpecialty(e.target.value)}
-                placeholder="Ej. Medicina General"
-                style={styles.searchInput}
-              />
-            </div>
-
-            <div style={styles.modalActions}>
-              <button style={styles.greenBtn} onClick={handleCreateDoctor}>
-                Guardar médico
-              </button>
-              <button style={styles.cancelBtn} onClick={() => setShowDoctorModal(false)}>
-                Cancelar
-              </button>
-            </div>
+      {patient && (
+        <div className="oc-ficha" aria-label="Paciente seleccionado">
+          <span className="oc-avatar" aria-hidden="true">{patient.firstName.charAt(0)}{patient.lastName.charAt(0)}</span>
+          <div>
+            <b>{patient.firstName} {patient.lastName}</b>
+            <small>{patient.patientCode ?? 'Sin clave'} · {textoDeSexo(patient.gender)} · Nacimiento {patient.birthDate.slice(0, 10)}</small>
           </div>
         </div>
       )}
+      {avisoOrdenAbierta}
+      {orderItems.length > 0 && <p className="oc-nota">Si cambias de paciente se quitarán los estudios ya agregados.</p>}
+    </>
+  );
+
+  const renderMedicoPaso = () => (
+    <>
+      {encabezadoPaso('Médico solicitante', 'Opcional. Elige al médico que solicita los estudios o deja la orden como particular.')}
+      <div className="oc-campos">
+        <label className="oc-ancho">Médico solicitante
+          <select aria-label="Médico solicitante" value={selectedDoctorId} onChange={(e) => setSelectedDoctorId(e.target.value)}>
+            <option value="particular">Particular (sin médico)</option>
+            {doctors.map((doc) => (
+              <option key={doc.id} value={doc.id}>{doc.name}</option>
+            ))}
+          </select>
+          {doctorsError && <small role="alert" className="oc-texto-error">{doctorsError}</small>}
+        </label>
+      </div>
+      {!showDoctorForm && (
+        <button type="button" className="oc-boton" onClick={() => { setShowDoctorForm(true); setDoctorFormError(''); }}>
+          Registrar médico
+        </button>
+      )}
+      {showDoctorForm && (
+        <fieldset className="oc-subformulario">
+          <legend>Registrar médico solicitante</legend>
+          <div className="oc-campos">
+            <label className="oc-ancho">Nombre completo *
+              <input type="text" value={newDoctorName} onChange={(e) => setNewDoctorName(e.target.value)} placeholder="Ej. Dr. Roberto Salas" />
+            </label>
+            <label>Cédula profesional
+              <input type="text" value={newDoctorCedula} onChange={(e) => setNewDoctorCedula(e.target.value)} placeholder="Ej. 12345678" />
+            </label>
+            <label>Especialidad
+              <input type="text" value={newDoctorSpecialty} onChange={(e) => setNewDoctorSpecialty(e.target.value)} placeholder="Ej. Medicina General" />
+            </label>
+          </div>
+          {doctorFormError && <p role="alert" className="oc-texto-error">{doctorFormError}</p>}
+          <div className="oc-fila-botones">
+            <button type="button" className="oc-boton oc-primario" onClick={handleCreateDoctor}>Guardar médico</button>
+            <button type="button" className="oc-boton" onClick={() => { setShowDoctorForm(false); setDoctorFormError(''); }}>Cancelar</button>
+          </div>
+        </fieldset>
+      )}
+    </>
+  );
+
+  const renderEstudiosPaso = () => (
+    <>
+      {encabezadoPaso('Estudios', 'Busca estudios o perfiles por clave o nombre. Puedes mezclar estudios y perfiles.')}
+      <div className="oc-buscador">
+        <label>Agregar estudio o perfil
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
+            disabled={!patient}
+            placeholder="Busca por clave o nombre"
+            role="combobox"
+            aria-expanded={suggestions.length > 0}
+            aria-controls="oc-sugerencias"
+            aria-autocomplete="list"
+          />
+        </label>
+        <small>Solo estudios disponibles en la sucursal con precio vigente. ↑ ↓ para elegir, Enter para agregar.</small>
+        {suggestions.length > 0 && (
+          <ul id="oc-sugerencias" className="oc-sugerencias" role="listbox">
+            {suggestions.map((item, idx) => (
+              <li
+                key={`${item.type}-${item.id}`}
+                role="option"
+                aria-selected={idx === selectedIndex}
+                className={idx === selectedIndex ? 'oc-sugerencia-activa' : undefined}
+                onClick={() => addConcept(item)}
+              >
+                <strong>[{item.code}]</strong> {item.name} — {moneda(item.price)} ({item.type === 'PROFILE' ? 'Perfil' : 'Estudio'})
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {warnings.length > 0 && (
+        <div className="oc-alerta" role="status">
+          {warnings.map((w, i) => <div key={i}>⚠️ {w}</div>)}
+        </div>
+      )}
+
+      {orderItems.length === 0 ? (
+        <div className="oc-vacio">
+          <h3>Aún no hay estudios en esta orden</h3>
+          <p>Escribe al menos dos letras de la clave o el nombre del estudio para ver sugerencias.</p>
+        </div>
+      ) : (
+        <div className="oc-tabla">
+          <table>
+            <thead>
+              <tr>
+                <th>Clave</th>
+                <th>Estudio / Perfil</th>
+                <th>Tipo</th>
+                <th className="oc-derecha">Precio</th>
+                <th className="oc-centro">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orderItems.map((item, idx) => (
+                <tr key={`${item.type}-${item.id}`}>
+                  <td><strong>{item.code}</strong></td>
+                  <td>{item.name}</td>
+                  <td>{item.type === 'PROFILE' ? 'Perfil' : 'Estudio'}</td>
+                  <td className="oc-derecha">{moneda(item.price)}</td>
+                  <td className="oc-centro">
+                    <button type="button" className="oc-eliminar" onClick={() => removeConcept(idx)}>Eliminar</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="oc-total">
+            <span>{orderItems.length} {orderItems.length === 1 ? 'concepto' : 'conceptos'}</span>
+            <span>Total: <b>{moneda(totalAmount)}</b></span>
+          </div>
+        </div>
+      )}
+      {orderItems.length > 0 && !preview && !previewError && <p className="oc-nota" role="status">Calculando indicaciones de la orden…</p>}
+    </>
+  );
+
+  const renderIndicacionesPaso = () => (
+    <>
+      {encabezadoPaso('Indicaciones', 'Revisa con el paciente las indicaciones de preparación y la toma de muestra.')}
+      {preview && (
+        <section className="instructions oc-indicaciones" aria-label="Indicaciones preanalíticas">
+          <h2>Indicaciones de preparación</h2>
+          {sinIndicaciones(preview) && <p>Los estudios de esta orden no requieren preparación especial.</p>}
+          {preview.indications.muestras.map((sample, index) => <p key={`sample-${index}`}><strong>Muestra:</strong> {sample.tipo}{sample.contenedor ? ` · ${sample.contenedor}` : ''}{sample.volumenes.length ? ` · ${sample.volumenes.join(', ')}` : ''} <small>({sample.estudios.join(', ')})</small></p>)}
+          {preview.indications.ayunos.map((fast, index) => <p key={`fast-${index}`}><strong>Ayuno:</strong> {fast.horas == null ? fast.texto : fast.horas === 0 ? 'No se requiere ayuno' : `${fast.horas} horas`} <small>({fast.estudios.join(', ')})</small></p>)}
+          {[...preview.indications.preparacion, ...preview.indications.medicamentos, ...preview.indications.adicionales].map((instruction, index) => <p key={`text-${index}`}>{instruction.texto} <small>({instruction.estudios.join(', ')})</small></p>)}
+          {(preview.indications.externos ?? []).map((externo) => <p role="note" key={`ext-${externo.code}`}><strong>Laboratorio externo:</strong> {avisoDeExterno(externo)}</p>)}
+          {preview.indications.conflictos.map((conflict) => <p role="alert" key={conflict}>Revisión requerida: {conflict}</p>)}
+          {preview.indications.conflictos.length > 0 && <label className="oc-casilla"><input type="checkbox" checked={instructionReviewConfirmed} onChange={(e) => setInstructionReviewConfirmed(e.target.checked)} /> Confirmo que revisé los requisitos configurados con conflicto. <kbd>F2</kbd></label>}
+          {preview.incompatibleStudies.map((study) => <div role="alert" key={study.testId} className="oc-error">
+            <strong>{study.code} · {study.name}:</strong> {study.reason}. La orden requiere excepción administrativa.
+            {puedeAutorizarExcepcion && <label>Motivo de excepción * <textarea required maxLength={500} value={exceptionReasons[study.testId] ?? ''} onChange={(e) => setExceptionReasons({ ...exceptionReasons, [study.testId]: e.target.value })} /></label>}
+          </div>)}
+          <button type="button" className="oc-boton no-print" onClick={() => window.print()}>Imprimir indicaciones</button>
+        </section>
+      )}
+    </>
+  );
+
+  const renderConfirmacionPaso = () => (
+    <>
+      {encabezadoPaso('Confirmación', 'Revisa el resumen de la orden antes de registrarla y pasar al cobro.')}
+      {avisoOrdenAbierta}
+      <dl className="oc-resumen">
+        <div><dt>Sucursal</dt><dd>{selectedBranch?.name ?? '—'} <button type="button" className="oc-editar" onClick={() => irAPaso(PASO_PACIENTE)}>Cambiar</button></dd></div>
+        <div><dt>Paciente</dt><dd>{patient ? `${patient.firstName} ${patient.lastName} · ${patient.patientCode ?? 'Sin clave'} · ${textoDeSexo(patient.gender)}` : '—'} <button type="button" className="oc-editar" onClick={() => irAPaso(PASO_PACIENTE)}>Cambiar</button></dd></div>
+        <div><dt>Médico solicitante</dt><dd>{selectedDoctor?.name ?? 'Particular (sin médico)'} <button type="button" className="oc-editar" onClick={() => irAPaso(PASO_MEDICO)}>Cambiar</button></dd></div>
+        <div><dt>Indicaciones</dt><dd>{conflictos.length > 0 ? 'Conflictos revisados con el paciente' : 'Revisadas'}{(preview?.incompatibleStudies.length ?? 0) > 0 ? ' · con excepción administrativa' : ''} <button type="button" className="oc-editar" onClick={() => irAPaso(PASO_INDICACIONES)}>Ver</button></dd></div>
+      </dl>
+      <div className="oc-tabla">
+        <table aria-label="Conceptos de la orden">
+          <thead><tr><th>Clave</th><th>Estudio / Perfil</th><th className="oc-derecha">Precio</th></tr></thead>
+          <tbody>
+            {orderItems.map((item) => (
+              <tr key={`${item.type}-${item.id}`}><td><strong>{item.code}</strong></td><td>{item.name}</td><td className="oc-derecha">{moneda(item.price)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="oc-total">
+          <button type="button" className="oc-editar" onClick={() => irAPaso(PASO_ESTUDIOS)}>Editar estudios</button>
+          <span>Total: <b>{moneda(totalAmount)}</b></span>
+        </div>
+      </div>
+      {errorEnvio && <div className="oc-error" role="alert">{errorEnvio}</div>}
+    </>
+  );
+
+  const renderOrdenCreada = (orden: OrdenCreada) => (
+    <div className="oc-exito" role="status">
+      <span className="oc-exito-icono" aria-hidden="true">✓</span>
+      <h2>Orden capturada exitosamente</h2>
+      <p>Folio <b>{orden.folio}</b></p>
+      {orden.shipmentFolios && orden.shipmentFolios.length > 0 && <p>Órdenes de envío a laboratorio externo: {orden.shipmentFolios.join(', ')}</p>}
+      <div className="oc-fila-botones">
+        {orden.orderId !== undefined && <Link className="oc-boton oc-primario" to={`/ordenes/cobro?orden=${orden.orderId}`}>Ir al cobro de la orden</Link>}
+        <button type="button" className="oc-boton" onClick={reiniciar}>Capturar otra orden</button>
+      </div>
     </div>
   );
-};
 
-// OBJETOS DE ESTILOS EXACTOS DE FIGMA
-const styles: { [key: string]: React.CSSProperties } = {
-  appContainer: {
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    backgroundColor: '#f3f0e8',
-    minHeight: '100vh',
-    color: '#1a1a1a',
-  },
-  topHeader: {
-    display: 'flex',
-    backgroundColor: '#ffffff',
-    borderBottom: '1px solid #e5e5e5',
-    padding: '8px 24px',
-    gap: '32px',
-    fontSize: '12px',
-  },
-  infoGroup: { display: 'flex', flexDirection: 'column' },
-  infoLabel: { color: '#737373', fontWeight: 'bold', fontSize: '10px', letterSpacing: '0.5px' },
-  infoValue: { color: '#171717', fontWeight: 500 },
-  mainLayout: { display: 'flex' },
-  sidebar: {
-    width: '220px',
-    backgroundColor: '#ffffff',
-    borderRight: '1px solid #e5e5e5',
-    minHeight: 'calc(100vh - 45px)',
-    padding: '16px 0',
-  },
-  brandTitle: { fontWeight: 'bold', fontSize: '15px', padding: '0 20px 16px 20px', color: '#171717' },
-  navMenu: { display: 'flex', flexDirection: 'column' },
-  navItem: {
-    padding: '10px 20px',
-    fontSize: '13px',
-    color: '#404040',
-    cursor: 'pointer',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  arrow: { color: '#a3a3a3', fontSize: '12px' },
-  navGroup: { display: 'flex', flexDirection: 'column' },
-  submenu: { display: 'flex', flexDirection: 'column', backgroundColor: '#fafafa' },
-  subItem: { padding: '8px 20px 8px 32px', fontSize: '12px', color: '#525252', cursor: 'pointer' },
-  activeSubItem: { backgroundColor: '#1b3b2b', color: '#ffffff', fontWeight: 500 },
-  contentArea: { flex: 1, padding: '24px 40px', maxWidth: '1080px' },
-  breadcrumb: { fontSize: '12px', color: '#737373', marginBottom: '12px' },
-  pageTitle: { fontSize: '28px', fontWeight: 600, margin: 0, color: '#171717' },
-  patientMeta: { fontSize: '13px', color: '#525252', marginTop: '4px', marginBottom: '24px' },
-  alertBanner: {
-    backgroundColor: '#fef3c7',
-    color: '#92400e',
-    padding: '12px 16px',
-    borderRadius: '4px',
-    fontSize: '13px',
-    marginBottom: '16px',
-  },
-  configCard: {
-    backgroundColor: '#ffffff',
-    border: '1px solid #e5e5e5',
-    borderRadius: '4px',
-    padding: '20px',
-    marginBottom: '20px',
-  },
-  configGrid: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1.5fr auto',
-    gap: '20px',
-    alignItems: 'flex-start',
-  },
-  formGroup: { display: 'flex', flexDirection: 'column', gap: '6px' },
-  label: { fontSize: '12px', fontWeight: 500, color: '#404040' },
-  selectInput: {
-    padding: '8px 12px',
-    fontSize: '13px',
-    color: '#5B625F',
-    border: '1px solid #d4d4d4',
-    borderRadius: '4px',
-    backgroundColor: '#ffffff',
-    outline: 'none',
-  },
-  searchInput: {
-    padding: '8px 12px',
-    color: '#5B625F',
-    fontSize: '13px',
-    border: '1px solid #1b3b2b',
-    borderRadius: '4px',
-    backgroundColor: '#ffffff',
-    outline: 'none',
-  },
-  fieldNote: { fontSize: '9px', color: '#737373', marginTop: '4px' },
-  actionCol: { paddingTop: '22px' },
-  outlineBtn: {
-    backgroundColor: '#ffffff',
-    border: '1px solid #1b3b2b',
-    color: '#1b3b2b',
-    padding: '8px 16px',
-    borderRadius: '4px',
-    fontSize: '13px',
-    fontWeight: 500,
-    cursor: 'pointer',
-  },
-  dropdownList: {
-    position: 'absolute',
-    top: '65px',
-    left: 0,
-    right: 0,
-    backgroundColor: '#ffffff',
-    border: '1px solid #d4d4d4',
-    borderRadius: '4px',
-    listStyle: 'none',
-    margin: 0,
-    padding: 0,
-    zIndex: 100,
-    boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
-  },
-  dropdownItem: {
-    padding: '10px 14px',
-    fontSize: '13px',
-    cursor: 'pointer',
-    borderBottom: '1px solid #f0f0f0',
-  },
-  warningBox: {
-    backgroundColor: '#fee2e2',
-    color: '#991b1b',
-    padding: '12px 16px',
-    borderRadius: '4px',
-    fontSize: '12px',
-    marginBottom: '16px',
-  },
-  mainCard: {
-    backgroundColor: '#ffffff',
-    border: '1px solid #e5e5e5',
-    borderRadius: '4px',
-    minHeight: '340px',
-    marginBottom: '24px',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  emptyStateContainer: {
-    flex: 1,
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: '40px',
-  },
-  emptyStateBox: {
-    border: '1px solid #e5e5e5',
-    borderRadius: '4px',
-    padding: '40px 32px',
-    textAlign: 'center',
-    maxWidth: '380px',
-  },
-  emptyTitle: { fontSize: '16px', fontWeight: 600, color: '#171717', margin: '0 0 8px 0' },
-  emptyDesc: { fontSize: '12px', color: '#737373', margin: '0 0 20px 0', lineHeight: '1.4' },
-  greenBtn: {
-    backgroundColor: '#1b3b2b',
-    color: '#ffffff',
-    border: 'none',
-    padding: '10px 20px',
-    borderRadius: '4px',
-    fontSize: '13px',
-    fontWeight: 500,
-    cursor: 'pointer',
-  },
-  tableWrapper: { padding: '20px' },
-  orderTable: { width: '100%', borderCollapse: 'collapse', fontSize: '13px' },
-  deleteLink: { background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: '12px' },
-  totalRow: { display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '20px', fontSize: '16px' },
-  totalAmount: { fontWeight: 'bold', color: '#1b3b2b' },
-  footerBar: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '32px',
-  },
-  leftActions: { display: 'flex', alignItems: 'center', gap: '12px' },
-  confirmBtn: {
-    color: '#5B625F',
-    border: 'none',
-    padding: '10px 20px',
-    borderRadius: '4px',
-    fontSize: '13px',
-    fontWeight: 500,
-  },
-  shortcutBadge: {
-    backgroundColor: '#ffffff',
-    border: '1px solid #d4d4d4',
-    color: '#404040',
-    padding: '4px 8px',
-    borderRadius: '3px',
-    fontSize: '11px',
-    fontFamily: 'monospace',
-  },
-  cancelBtn: {
-    backgroundColor: '#ffffff',
-    border: '1px solid #d4d4d4',
-    color: '#1F4D3A',
-    padding: '10px 20px',
-    borderRadius: '4px',
-    borderColor: '#1F4D3A',
-    fontSize: '13px',
-    cursor: 'pointer',
-  },
-  footerInstructions: { fontSize: '10px', color: '#737373' },
-  pageFooter: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    fontSize: '12px',
-    color: '#737373',
-    borderTop: '1px solid #e5e5e5',
-    paddingTop: '16px',
-  },
-  modalOverlay: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1000,
-  },
-  modalContent: {
-    backgroundColor: '#ffffff',
-    padding: '24px',
-    borderRadius: '6px',
-    width: '400px',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-  },
-  modalActions: { display: 'flex', gap: '12px', marginTop: '20px', justifyContent: 'flex-end' },
+  let contenidoPaso: React.ReactNode = null;
+  if (paso === PASO_PACIENTE) contenidoPaso = renderPacientePaso();
+  if (paso === PASO_MEDICO) contenidoPaso = renderMedicoPaso();
+  if (paso === PASO_ESTUDIOS) contenidoPaso = renderEstudiosPaso();
+  if (paso === PASO_INDICACIONES) contenidoPaso = renderIndicacionesPaso();
+  if (paso === PASO_CONFIRMACION) contenidoPaso = renderConfirmacionPaso();
+
+  let resumenPaciente = 'Selecciona un paciente para iniciar la orden.';
+  if (patient) resumenPaciente = `${patient.firstName} ${patient.lastName} · ${patient.patientCode ?? 'Sin clave'} · ${textoDeSexo(patient.gender)}`;
+
+  return (
+    <main className="sl-pagina oc-pagina" onKeyDown={handleWizardKeyDown}>
+      <div className="sl-migas">Recepción / Nueva orden</div>
+      <h1>Nueva orden</h1>
+      <p className="sl-subtitulo">{resumenPaciente}</p>
+
+      <IndicadorDePasos
+        etiqueta="Pasos de la nueva orden"
+        pasos={PASOS}
+        actual={paso}
+        terminado={ordenCreada !== null}
+        alcanzable={pasoAlcanzable}
+        onIr={irAPaso}
+      />
+
+      {ordenCreada ? (
+        <section className="oc-tarjeta">{renderOrdenCreada(ordenCreada)}</section>
+      ) : (
+        <section className="oc-tarjeta" key={paso} aria-labelledby="oc-titulo-paso">
+          {contenidoPaso}
+
+          {previewError && mensajePaso !== previewError &&<div role="alert" className="oc-error">{previewError}</div>}
+          {mensajePaso && <div role="alert" className="oc-error">{mensajePaso}</div>}
+
+          <footer className="oc-pie no-print">
+            <div className="oc-fila-botones">
+              {paso > PASO_PACIENTE && <button type="button" className="oc-boton" onClick={retroceder}>Anterior</button>}
+              <button type="button" className="oc-boton oc-texto" onClick={cancelar}>Cancelar</button>
+            </div>
+            <div className="oc-fila-botones">
+              <span className="oc-atajo"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+              {paso < PASO_CONFIRMACION ? (
+                <button type="button" className="oc-boton oc-primario" onClick={avanzar}>Siguiente</button>
+              ) : (
+                <button type="button" className="oc-boton oc-primario" onClick={handleConfirmOrder} disabled={enviando}>
+                  {enviando ? 'Registrando orden…' : 'Confirmar y continuar al cobro'}
+                </button>
+              )}
+            </div>
+          </footer>
+        </section>
+      )}
+    </main>
+  );
 };

@@ -1,144 +1,224 @@
-import { renderConUsuario as render } from '../../test/usuario';
+import { screen, fireEvent, within } from '@testing-library/react';
 
-import {
-  screen,
-  fireEvent,
-  act
-} from '@testing-library/react';
-
-import { OrderCapturePage } from '../OrderCapturePage';
 import { api } from '../../services/api';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import {
+  ESTUDIO,
+  PACIENTE,
+  agregarEstudio,
+  capturarHastaEstudios,
+  capturarHastaIndicaciones,
+  elegirPaciente,
+  esperar,
+  renderNuevaOrden,
+  siguiente,
+  simularApi,
+  vistaPrevia,
+} from '../../test/nuevaOrden';
 
 vi.mock('../../services/api');
 
-describe('HU-07: OrderCapturePage (Frontend)', () => {
+function pasoActual() {
+  const indicador = screen.getByRole('navigation', { name: 'Pasos de la nueva orden' });
+  return within(indicador).getByRole('button', { current: 'step' });
+}
+
+describe('HU-07: OrderCapturePage como asistente (Frontend)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('debe mostrar el estado vacío (Empty State) al inicializar sin estudios', async () => {
-    (api.get as any).mockResolvedValue({ data: [] });
+  it('inicia en el paso Paciente con el indicador de progreso de 5 pasos', async () => {
+    simularApi();
+    await renderNuevaOrden();
 
-    await act(async () => {
-      render(<OrderCapturePage />);
-    });
+    expect(screen.getByText(/Paso 1 de 5/)).toBeInTheDocument();
+    expect(pasoActual()).toHaveAccessibleName(/Paso 1: Paciente/);
+    const indicador = screen.getByRole('navigation', { name: 'Pasos de la nueva orden' });
+    expect(within(indicador).getAllByRole('button')).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: 'Anterior' })).not.toBeInTheDocument();
+  });
 
-    expect(
-      screen.getByText(/Aún no hay estudios en esta orden/i)
-    ).toBeInTheDocument();
+  it('no avanza del paso Paciente sin elegir paciente', async () => {
+    simularApi();
+    await renderNuevaOrden();
 
-    expect(
-      screen.getByRole('button', { name: /Continuar al cobro/i })
-    ).toBeDisabled();
+    await siguiente();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Selecciona un paciente para continuar.');
+    expect(pasoActual()).toHaveAccessibleName(/Paso 1: Paciente/);
+  });
+
+  it('no deja saltar con el indicador a un paso cuyo paso previo está incompleto', async () => {
+    simularApi();
+    await renderNuevaOrden();
+
+    expect(screen.getByRole('button', { name: /Paso 3: Estudios/ })).toBeDisabled();
+  });
+
+  it('no avanza del paso Estudios sin estudios en la orden', async () => {
+    simularApi();
+    await renderNuevaOrden();
+    await elegirPaciente();
+    await siguiente();
+    await siguiente();
+
+    expect(screen.getByText(/Aún no hay estudios en esta orden/i)).toBeInTheDocument();
+    await siguiente();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Agrega al menos un estudio o perfil a la orden.');
+    expect(pasoActual()).toHaveAccessibleName(/Paso 3: Estudios/);
   });
 
   it('debe advertir si se intenta agregar un estudio duplicado', async () => {
+    simularApi({ conceptos: [{ ...ESTUDIO, code: 'BH', name: 'Biometría Hemática' }] });
+    await renderNuevaOrden();
+    await elegirPaciente();
+    await siguiente();
+    await siguiente();
 
-    (api.get as any).mockImplementation((url: string) => {
-      if (url.includes('/patients')) return Promise.resolve({ data: [{ id: 1, firstName: 'Ana', lastName: 'QA', patientCode: 'P-1', birthDate: '1990-01-01', gender: 'F' }] });
-      if (url.includes('/concepts/search')) {
-        return Promise.resolve({
-          data: [
-            {
-              id: 10,
-              type: 'TEST',
-              code: 'BH',
-              name: 'Biometría Hemática',
-              price: 250,
-              genderRestriction: 'BOTH',
-              includedTestIds: [10]
-            }
-          ]
-        });
-      }
+    await agregarEstudio('BH');
+    expect(screen.getByText('Biometría Hemática')).toBeInTheDocument();
 
-      return Promise.resolve({ data: [] });
-    });
-    (api.post as any).mockResolvedValue({ data: { patientGender: 'F', indications: { studies: [], muestras: [{ tipo: 'Sangre', contenedor: 'Tubo rojo', volumenes: ['3 mL'], estudios: ['Biometría Hemática'] }], ayunos: [], preparacion: [], medicamentos: [], adicionales: [], conflictos: [] }, incompatibleStudies: [] } });
+    await agregarEstudio('BH');
 
-    await act(async () => {
-      render(<OrderCapturePage />);
-    });
+    expect(await screen.findByText(/ya fue agregado a la orden/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(2); // Encabezado + un estudio
+  });
 
-    fireEvent.change(screen.getByPlaceholderText(/Buscar por nombre o clave/i), { target: { value: 'Ana' } });
-    await act(async () => { await Promise.resolve(); });
-    fireEvent.change(screen.getByRole('combobox', { name: /Seleccionar paciente/i }), { target: { value: '1' } });
+  it('permite regresar a pasos anteriores sin perder lo capturado', async () => {
+    simularApi({ medicos: [{ id: 3, name: 'Dra. Patricia Ruiz' }] });
+    await renderNuevaOrden();
+    await elegirPaciente();
+    await siguiente();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Médico solicitante' }), { target: { value: '3' } });
+    await siguiente();
+    await agregarEstudio();
 
-    const searchInput = screen.getByPlaceholderText(
-      /Busca por clave o nombre/i
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Anterior' }));
+    await esperar();
+    expect(screen.getByRole('combobox', { name: 'Médico solicitante' })).toHaveValue('3');
 
-    // Primera búsqueda
-    fireEvent.change(searchInput, {
-      target: { value: 'BH' }
-    });
+    fireEvent.click(screen.getByRole('button', { name: /Paso 1: Paciente/ }));
+    await esperar();
+    expect(screen.getByRole('combobox', { name: 'Seleccionar paciente' })).toHaveValue(String(PACIENTE.id));
 
-    // Esperar a que aparezca el resultado
-    const findStudy = () =>
-      screen.findByText((_, element) =>
-        element?.tagName.toLowerCase() === 'li' &&
-        element.textContent?.includes('[BH]') === true &&
-        element.textContent?.includes('Biometría Hemática') === true
-      );
-
-    const firstItem = await findStudy();
-
-    // Agregar el primer estudio
-    fireEvent.click(firstItem);
-    expect(await screen.findByText(/Tubo rojo/)).toBeInTheDocument();
-
-    // Verificar que se agregó
-    expect(
-      screen.getByText('Biometría Hemática')
-    ).toBeInTheDocument();
-
-    // Segunda búsqueda del mismo estudio
-    fireEvent.change(searchInput, {
-      target: { value: 'BH' }
-    });
-
-    const secondItem = await findStudy();
-
-    // Intentar agregarlo nuevamente
-    fireEvent.click(secondItem);
-
-    // Verificar advertencia de duplicado
-    expect(
-      await screen.findByText(/ya fue agregado a la orden/i)
-    ).toBeInTheDocument();
-
-    // Verificar que solamente existe una fila de estudio
-    const rows = screen.getAllByRole('row');
-
-    expect(rows).toHaveLength(2); // Encabezado + un estudio
+    fireEvent.click(screen.getByRole('button', { name: /Paso 3: Estudios/ }));
+    await esperar();
+    expect(screen.getByText('Glucosa en ayuno')).toBeInTheDocument();
   });
 
   it('carga los médicos solicitantes al abrir la pantalla, sin esperar al paciente', async () => {
-    (api.get as any).mockImplementation((url: string) => {
-      if (url === '/doctors') return Promise.resolve({ data: [{ id: 3, name: 'Dra. Patricia Ruiz' }, { id: 4, name: 'Dr. Ernesto Salas' }] });
-      return Promise.resolve({ data: [] });
-    });
+    simularApi({ medicos: [{ id: 3, name: 'Dra. Patricia Ruiz' }, { id: 4, name: 'Dr. Ernesto Salas' }] });
+    await renderNuevaOrden();
 
-    await act(async () => {
-      render(<OrderCapturePage />);
-    });
+    expect(api.get).toHaveBeenCalledWith('/doctors');
 
+    await elegirPaciente();
+    await siguiente();
     expect(screen.getByRole('option', { name: 'Dra. Patricia Ruiz' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Dr. Ernesto Salas' })).toBeInTheDocument();
   });
 
-  it('avisa si no se pudieron consultar los médicos', async () => {
-    (api.get as any).mockImplementation((url: string) => {
-      if (url === '/doctors') return Promise.reject({ response: { data: { error: { mensaje: 'Error al consultar los médicos solicitantes' } } } });
-      return Promise.resolve({ data: [] });
-    });
-
-    await act(async () => {
-      render(<OrderCapturePage />);
-    });
+  it('avisa en el paso Médico si no se pudieron consultar los médicos', async () => {
+    simularApi({ errorMedicos: { response: { data: { error: { mensaje: 'Error al consultar los médicos solicitantes' } } } } });
+    await renderNuevaOrden();
+    await elegirPaciente();
+    await siguiente();
 
     expect(screen.getByText('Error al consultar los médicos solicitantes')).toBeInTheDocument();
+  });
+
+  it('registra un médico express sin salir del asistente y lo deja seleccionado', async () => {
+    simularApi();
+    (api.post as any).mockImplementation((url: string) => {
+      if (url === '/doctors/express') return Promise.resolve({ data: { id: 9, name: 'Dr. Roberto Salas' } });
+      return Promise.resolve({ data: {} });
+    });
+    await renderNuevaOrden();
+    await elegirPaciente();
+    await siguiente();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar médico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar médico' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Ingresa el nombre del médico.');
+
+    fireEvent.change(screen.getByPlaceholderText('Ej. Dr. Roberto Salas'), { target: { value: 'Dr. Roberto Salas' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar médico' }));
+    await esperar();
+
+    expect(screen.getByRole('combobox', { name: 'Médico solicitante' })).toHaveValue('9');
+  });
+
+  it('exige confirmar las indicaciones con conflicto antes de avanzar (también con F2)', async () => {
+    simularApi({ preview: vistaPrevia({ conflictos: ['El paciente no cumplió el ayuno'] }) });
+    await capturarHastaIndicaciones();
+
+    await siguiente();
+    expect(screen.getAllByRole('alert').some((el) => el.textContent?.includes('Confirma que revisaste las indicaciones con conflicto.'))).toBe(true);
+    expect(pasoActual()).toHaveAccessibleName(/Paso 4: Indicaciones/);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Siguiente' }), { key: 'F2' });
+    await esperar();
+    expect(screen.getByRole('checkbox', { name: /Confirmo que revisé/i })).toBeChecked();
+
+    await siguiente();
+    expect(pasoActual()).toHaveAccessibleName(/Paso 5: Confirmación/);
+  });
+
+  it('crea la orden con el mismo contenido que antes y ofrece ir al cobro', async () => {
+    simularApi({ medicos: [{ id: 3, name: 'Dra. Patricia Ruiz' }] });
+    await renderNuevaOrden();
+    await elegirPaciente();
+    await siguiente();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Médico solicitante' }), { target: { value: '3' } });
+    await siguiente();
+    await agregarEstudio();
+    await siguiente();
+    await siguiente();
+
+    expect(pasoActual()).toHaveAccessibleName(/Paso 5: Confirmación/);
+    expect(screen.getByText(/Dra\. Patricia Ruiz/)).toBeInTheDocument();
+    expect(screen.getByText('$250.00', { selector: 'b' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y continuar al cobro' }));
+    await esperar();
+
+    const envio = (api.post as any).mock.calls.find(([url]: [string]) => url === '/orders');
+    expect(envio?.[1]).toEqual({
+      patientId: 1,
+      branchId: 1,
+      doctorId: 3,
+      items: [ESTUDIO],
+      totalAmount: 250,
+      reviewedInstructionConflicts: false,
+      exceptionApprovals: [],
+    });
+    expect(await screen.findByText('Orden capturada exitosamente')).toBeInTheDocument();
+    expect(screen.getByText('ORD-20261119-0001')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir al cobro de la orden' })).toHaveAttribute('href', '/ordenes/cobro?orden=55');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Capturar otra orden' }));
+    await esperar();
+    expect(pasoActual()).toHaveAccessibleName(/Paso 1: Paciente/);
+    expect(screen.getByRole('combobox', { name: 'Seleccionar paciente' })).toHaveValue('');
+  });
+
+  it('muestra el error del servidor si no se pudo registrar la orden y no pierde lo capturado', async () => {
+    simularApi();
+    await capturarHastaEstudios();
+    await siguiente();
+    await siguiente();
+    (api.post as any).mockImplementation((url: string) => {
+      if (url === '/orders') return Promise.reject({ response: { data: { error: 'El paciente no tiene sucursal asignada' } } });
+      return Promise.resolve({ data: {} });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y continuar al cobro' }));
+    await esperar();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('El paciente no tiene sucursal asignada');
+    expect(screen.getByText('Glucosa en ayuno')).toBeInTheDocument();
   });
 });

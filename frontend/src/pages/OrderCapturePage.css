@@ -1,0 +1,501 @@
+/* Nueva orden como asistente paso a paso. Usa las variables de color de layout.css (--sl-*). */
+
+.oc-pagina {
+  max-width: 1080px;
+}
+
+.oc-tarjeta {
+  position: relative;
+  margin-bottom: 24px;
+  padding: 28px;
+  background: var(--sl-superficie);
+  border: 1px solid var(--sl-linea);
+  border-radius: 2px;
+  animation: oc-entrar 0.25s ease-out;
+}
+
+@keyframes oc-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-tarjeta {
+    animation: none;
+  }
+}
+
+.oc-encabezado {
+  margin-bottom: 22px;
+}
+
+.oc-encabezado h2 {
+  margin: 0 0 4px;
+  color: var(--sl-texto);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  outline: none;
+}
+
+.oc-encabezado p,
+.oc-nota {
+  margin: 0;
+  color: var(--sl-secundario);
+  font-size: 13px;
+}
+
+.oc-nota {
+  margin-top: 14px;
+}
+
+/* Campos */
+.oc-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 22px;
+  margin-bottom: 18px;
+}
+
+.oc-campos label,
+.oc-buscador label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--sl-texto);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.oc-campos .oc-ancho {
+  grid-column: 1 / -1;
+}
+
+.oc-campos input,
+.oc-campos select,
+.oc-buscador input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  background: #fff;
+  border: 1px solid var(--sl-linea);
+  border-radius: 2px;
+  color: var(--sl-texto);
+  font: inherit;
+  font-weight: 400;
+  outline-color: var(--sl-acento);
+}
+
+.oc-campos small,
+.oc-buscador small {
+  color: var(--sl-secundario);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.oc-texto-error {
+  color: var(--sl-alerta) !important;
+}
+
+/* Ficha del paciente elegido */
+.oc-ficha {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: #eef3ef;
+  border: 1px solid #c8d8cd;
+  border-radius: 2px;
+}
+
+.oc-ficha b,
+.oc-ficha small {
+  display: block;
+}
+
+.oc-ficha small {
+  margin-top: 2px;
+  color: var(--sl-secundario);
+  font-size: 12px;
+}
+
+.oc-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--sl-acento);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* Avisos */
+.oc-alerta,
+.oc-error {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 2px;
+  font-size: 13px;
+}
+
+.oc-alerta {
+  background: #fdf4e3;
+  border: 1px solid #ecd3a4;
+  border-left: 4px solid var(--amber, #c67a08);
+  color: #7a4a0c;
+}
+
+.oc-error {
+  background: #fff5f3;
+  border: 1px solid #e7b9b4;
+  border-left: 4px solid #96241e;
+  color: #96241e;
+}
+
+.oc-error label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--sl-texto);
+  font-size: 12px;
+}
+
+.oc-error textarea {
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--sl-linea);
+  border-radius: 2px;
+  font: inherit;
+}
+
+/* Botones */
+.oc-fila-botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.oc-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 20px;
+  background: transparent;
+  border: 1px solid var(--sl-acento);
+  border-radius: 2px;
+  color: var(--sl-acento);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.oc-boton:hover {
+  background: #eff2ed;
+}
+
+.oc-boton.oc-primario {
+  background: var(--sl-acento);
+  color: #fff;
+}
+
+.oc-boton.oc-primario:hover {
+  background: #184632;
+}
+
+.oc-boton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.oc-boton.oc-texto {
+  border-color: transparent;
+  color: var(--sl-secundario);
+}
+
+.oc-boton:focus-visible,
+.oc-editar:focus-visible,
+.oc-eliminar:focus-visible {
+  outline: 2px solid var(--sl-acento);
+  outline-offset: 2px;
+}
+
+.oc-editar,
+.oc-eliminar {
+  margin-left: 8px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--sl-acento);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.oc-eliminar {
+  margin-left: 0;
+  color: var(--sl-alerta);
+}
+
+/* Pie del asistente */
+.oc-pie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--sl-linea);
+}
+
+.oc-atajo {
+  color: var(--sl-secundario);
+  font-size: 11px;
+}
+
+.oc-pagina kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  background: #fff;
+  border: 1px solid var(--sl-linea);
+  border-radius: 3px;
+  color: var(--sl-texto);
+  font: 11px ui-monospace, monospace;
+}
+
+/* Médico express */
+.oc-subformulario {
+  margin: 4px 0 0;
+  padding: 18px 20px 20px;
+  background: #fff;
+  border: 1px solid var(--sl-linea);
+  border-radius: 2px;
+}
+
+.oc-subformulario legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+/* Buscador de estudios */
+.oc-buscador {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.oc-sugerencias {
+  position: absolute;
+  top: 66px;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--sl-linea);
+  box-shadow: 0 6px 14px #0002;
+  list-style: none;
+}
+
+.oc-sugerencias li {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f0ede5;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.oc-sugerencias li:hover,
+.oc-sugerencias li.oc-sugerencia-activa {
+  background: #f2eee4;
+}
+
+.oc-vacio {
+  padding: 40px 24px;
+  border: 1px dashed var(--sl-linea);
+  text-align: center;
+}
+
+.oc-vacio h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.oc-vacio p {
+  margin: 0;
+  color: var(--sl-secundario);
+  font-size: 13px;
+}
+
+.oc-tabla {
+  border: 1px solid var(--sl-linea);
+  background: #fff;
+  overflow: auto;
+}
+
+.oc-tabla table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.oc-tabla th,
+.oc-tabla td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--sl-linea);
+  text-align: left;
+}
+
+.oc-tabla th {
+  color: var(--sl-secundario);
+  font-weight: 600;
+}
+
+.oc-tabla .oc-derecha {
+  text-align: right;
+}
+
+.oc-tabla .oc-centro {
+  text-align: center;
+}
+
+.oc-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  font-size: 14px;
+}
+
+.oc-total b {
+  margin-left: 6px;
+  color: var(--sl-acento);
+  font-size: 18px;
+}
+
+/* Indicaciones */
+.oc-indicaciones {
+  margin: 0;
+}
+
+.oc-casilla {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 14px;
+  font-size: 13px;
+}
+
+/* Resumen */
+.oc-resumen {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0 0 20px;
+  background: var(--sl-linea);
+  border: 1px solid var(--sl-linea);
+}
+
+.oc-resumen > div {
+  padding: 14px 16px;
+  background: #fff;
+}
+
+.oc-resumen dt {
+  margin-bottom: 4px;
+  color: var(--sl-secundario);
+  font: 10px 'DM Mono', ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.oc-resumen dd {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* Orden creada */
+.oc-exito {
+  padding: 24px 0 8px;
+  text-align: center;
+}
+
+.oc-exito h2 {
+  margin: 12px 0 6px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.oc-exito p {
+  margin: 0 0 6px;
+  color: var(--sl-secundario);
+}
+
+.oc-exito .oc-fila-botones {
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.oc-exito-icono {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--sl-acento);
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .oc-campos,
+  .oc-resumen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-tarjeta {
+    padding: 20px 16px;
+  }
+
+  .oc-pie {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .oc-atajo {
+    display: none;
+  }
+}
+
+@media print {
+  .oc-tarjeta {
+    padding: 0;
+    border: 0;
+    animation: none;
+  }
+
+  .oc-encabezado,
+  .oc-pagina > .sl-migas {
+    display: none;
+  }
+}

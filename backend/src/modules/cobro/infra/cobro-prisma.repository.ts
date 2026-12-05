@@ -119,6 +119,7 @@ export class CobroPrismaRepository implements CobroRepository {
       include: {
         patient: true,
         branch: true,
+        doctor: { select: { name: true } },
         items: { include: { test: true, profile: true }, orderBy: { id: 'asc' } },
         payments: { orderBy: { id: 'asc' } },
         paymentLogs: { orderBy: { id: 'desc' } },
@@ -170,7 +171,8 @@ export class CobroPrismaRepository implements CobroRepository {
         birthDate: order.patient.birthDate,
         gender: order.patient.gender,
       },
-      doctorName: order.doctorName,
+      // La captura de órdenes guarda el médico en doctorId; doctorName (texto libre) queda solo como respaldo.
+      doctorName: order.doctor?.name ?? order.doctorName,
       branch: { id: order.branch.id, name: order.branch.name },
       items,
       discountPercent: order.discountPercent,

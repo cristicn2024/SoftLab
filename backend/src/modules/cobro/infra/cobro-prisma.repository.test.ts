@@ -79,3 +79,40 @@ test('HU 5.3 · el pago y su bitácora se guardan en la sucursal de la orden', a
   assert.equal(JSON.parse(String(auditoria.before)).pagado, '0.00');
   assert.equal(JSON.parse(String(auditoria.after)).pagado, '100.00');
 });
+
+function ordenParaCobro(extra: Record<string, unknown>) {
+  return {
+    id: 23, folio: 'ORD-20261205-0012', status: 'pending', doctorName: null, doctor: null,
+    patient: { id: 1, firstName: 'María', lastName: 'López García', birthDate: new Date(1988, 2, 12), gender: 'F' },
+    branch: { id: 1, name: 'Clínica Central' },
+    items: [], payments: [], paymentLogs: [],
+    discountPercent: 0, discountReason: null, discountAuthorizedBy: null,
+    invoiceRfc: null, invoiceName: null, invoiceZip: null, invoiceUse: null, resultsDeliveredAt: null,
+    ...extra,
+  };
+}
+
+function repositorioCon(orden: Record<string, unknown>) {
+  const consultas: Record<string, unknown>[] = [];
+  const prisma = { order: { findFirst: async (args: Record<string, unknown>) => { consultas.push(args); return orden; } } };
+  return { repositorio: new CobroPrismaRepository(prisma as never), consultas };
+}
+
+test('el cobro muestra el médico elegido al capturar la orden (doctorId), no "Particular"', async () => {
+  const { repositorio, consultas } = repositorioCon(ordenParaCobro({ doctor: { name: 'Dra. Patricia Ruiz' } }));
+
+  const orden = await repositorio.findBillingOrder(1, 23);
+
+  assert.equal(orden?.doctorName, 'Dra. Patricia Ruiz');
+  assert.deepEqual((consultas[0].include as Record<string, unknown>).doctor, { select: { name: true } });
+});
+
+test('el cobro conserva el médico capturado como texto cuando la orden no tiene doctorId', async () => {
+  const { repositorio } = repositorioCon(ordenParaCobro({ doctorName: 'Dr. Externo Sin Catálogo' }));
+  assert.equal((await repositorio.findBillingOrder(1, 23))?.doctorName, 'Dr. Externo Sin Catálogo');
+});
+
+test('el cobro deja la orden sin médico (Particular) cuando no hay ninguno', async () => {
+  const { repositorio } = repositorioCon(ordenParaCobro({}));
+  assert.equal((await repositorio.findBillingOrder(1, 23))?.doctorName, null);
+});

@@ -25,6 +25,7 @@ import type {
   Actor,
   Billing,
   BillingOrder,
+  BillingOrderSummary,
   CancellableOrder,
   CancellablePayment,
   CancellationPlan,
@@ -263,6 +264,12 @@ export class CobroService {
     const order = await this.repository.findBillingOrder(tenantId, orderId);
     if (!order) throw new BillingOrderNotFoundError();
     return buildBilling(order, today);
+  }
+
+  /** Órdenes de la sucursal activa para elegir cuál cobrar (las más recientes primero). */
+  async listBillingOrders(tenantId: number, branchId: number | undefined, search: unknown): Promise<BillingOrderSummary[]> {
+    const texto = typeof search === 'string' ? search.trim().slice(0, 100) : '';
+    return this.repository.listBillingOrders(tenantId, branchId, texto, 50);
   }
 
   async registerPayments(

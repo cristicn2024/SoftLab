@@ -148,3 +148,14 @@ export interface Billing {
   }[];
   logs: { userName: string; action: string; detail: string; createdAt: Date }[];
 }
+
+/** Renglón de la lista de órdenes por cobrar de la sucursal activa. */
+export interface BillingOrderSummary {
+  id: number;
+  folio: string | null;
+  status: string;
+  createdAt: Date;
+  patientName: string;
+  total: number;
+  paid: number;
+}

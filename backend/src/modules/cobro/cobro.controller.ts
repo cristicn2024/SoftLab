@@ -1,6 +1,6 @@
 import { EnSucursal, Permiso } from '../../auth/decoradores/permiso.decorator';
 import { PERMISO } from '../../auth/permisos';
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
 import type { Sesion } from '../../auth/dominio/sesion';
@@ -23,6 +23,12 @@ function actorDe(sesion: Sesion): Actor {
 @Controller()
 export class CobroController {
   constructor(private readonly servicio: CobroService) {}
+
+  // Solo devuelve órdenes de la sucursal activa de la sesión, igual que el resto del cobro.
+  @Get('billing/orders')
+  listar(@UsuarioActual() sesion: Sesion, @Query('q') q?: unknown) {
+    return this.servicio.listBillingOrders(sesion.tenantId, sesion.sucursalId, q);
+  }
 
   @EnSucursal('order', 'id')
   @Get('orders/:id/billing')

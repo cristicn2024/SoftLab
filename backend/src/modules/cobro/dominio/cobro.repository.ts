@@ -1,6 +1,7 @@
 import type { ActorAuditoria } from '../../auditoria/dominio/auditoria.types';
 import type {
   BillingOrder,
+  BillingOrderSummary,
   CancellableOrder,
   CancellablePayment,
   CancellationPlan,
@@ -10,6 +11,9 @@ import type {
 
 export interface CobroRepository {
   findBillingOrder(tenantId: number, orderId: number): Promise<BillingOrder | null>;
+
+  /** Órdenes más recientes de una sucursal; `search` filtra por folio o nombre del paciente. */
+  listBillingOrders(tenantId: number, branchId: number | undefined, search: string, limit: number): Promise<BillingOrderSummary[]>;
 
   registerPayments(
     tenantId: number,

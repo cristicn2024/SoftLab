@@ -101,6 +101,41 @@ function aPesos(centavos: number): number {
   return centavos / 100
 }
 
+export interface OrdenPorCobrar {
+  id: number
+  folio: string
+  estado: string
+  fecha: string
+  paciente: string
+  // Montos en centavos, como el resto del cobro.
+  total: number
+  pagado: number
+}
+
+type OrdenPorCobrarApi = {
+  id: number
+  folio: string | null
+  status: string
+  createdAt: string
+  patientName: string
+  total: number | string
+  paid: number | string
+}
+
+// Órdenes de la sucursal activa, de la más reciente a la más antigua.
+export async function listarOrdenesPorCobrar(busqueda: string): Promise<OrdenPorCobrar[]> {
+  const respuesta = await api.get<OrdenPorCobrarApi[]>('/billing/orders', { params: { q: busqueda } })
+  return respuesta.data.map((orden) => ({
+    id: orden.id,
+    folio: orden.folio ?? `#${orden.id}`,
+    estado: orden.status,
+    fecha: fechaHora(orden.createdAt),
+    paciente: orden.patientName,
+    total: aCentavos(String(orden.total)),
+    pagado: aCentavos(String(orden.paid)),
+  }))
+}
+
 export async function obtenerCobro(ordenId: number): Promise<CobroOrden> {
   const respuesta = await api.get<CobroApi>(`/orders/${ordenId}/billing`)
   return aPantalla(respuesta.data)

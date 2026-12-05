@@ -3,6 +3,7 @@ import type { CobroRepository } from './cobro.repository';
 import type {
   BillingItem,
   BillingOrder,
+  BillingOrderSummary,
   BillingPayment,
   CancellableOrder,
   CancellablePayment,
@@ -86,6 +87,22 @@ export class FakeRepository implements CobroRepository {
 
   async findBillingOrder(tenantId: number, orderId: number): Promise<BillingOrder | null> {
     return this.find(tenantId, orderId) ?? null;
+  }
+
+  async listBillingOrders(tenantId: number, branchId: number | undefined, search: string, limit: number): Promise<BillingOrderSummary[]> {
+    const texto = search.toLowerCase();
+    const resultado: BillingOrderSummary[] = [];
+    for (const record of this.byTenant.get(tenantId) ?? []) {
+      if (branchId !== undefined && record.branch.id !== branchId) continue;
+      const patientName = `${record.patient.firstName} ${record.patient.lastName}`;
+      if (texto && !`${record.folio ?? ''} ${patientName}`.toLowerCase().includes(texto)) continue;
+      let total = 0;
+      for (const item of record.items) total += item.price;
+      let paid = 0;
+      for (const payment of record.payments) if (!payment.cancelled) paid += payment.amount;
+      resultado.push({ id: record.id, folio: record.folio ?? null, status: record.status, createdAt: new Date(2026, 10, 3), patientName, total, paid });
+    }
+    return resultado.reverse().slice(0, limit);
   }
 
   async registerPayments(

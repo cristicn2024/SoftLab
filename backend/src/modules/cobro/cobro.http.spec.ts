@@ -134,4 +134,18 @@ describe('API de cobro', () => {
     expect(inexistente.status).toBe(404);
     expect(inexistente.body.error.mensaje).toBe('El pago no existe');
   });
+  it('lista solo las órdenes de la sucursal activa y del laboratorio, con búsqueda', async () => {
+    repositorio.add(1, { ...order(6), branch: { id: 2, name: 'Clínica Norte' } });
+
+    const res = await request(app.getHttpServer()).get('/api/billing/orders').set({ ...RECEPCION, 'x-branch-id': '1' });
+    expect(res.status).toBe(200);
+    expect(res.body.map((o: { id: number }) => o.id)).toEqual([4, 3, 2, 1]);
+    expect(res.body[1]).toMatchObject({ id: 3, patientName: 'Paciente Orden 3', total: 250, paid: 100 });
+
+    const norte = await request(app.getHttpServer()).get('/api/billing/orders').set({ ...RECEPCION, 'x-branch-id': '2' });
+    expect(norte.body.map((o: { id: number }) => o.id)).toEqual([6]);
+
+    const busqueda = await request(app.getHttpServer()).get('/api/billing/orders?q=orden 2').set({ ...RECEPCION, 'x-branch-id': '1' });
+    expect(busqueda.body.map((o: { id: number }) => o.id)).toEqual([2]);
+  });
 });

@@ -9,6 +9,7 @@ import type {
   BillingItem,
   BillingLog,
   BillingOrder,
+  BillingOrderSummary,
   BillingPayment,
   CancellableOrder,
   CancellablePayment,
@@ -81,6 +82,36 @@ function eventoDeCobro(order: Order, plan: PaymentsPlan): EventoAuditoria {
 @Injectable()
 export class CobroPrismaRepository implements CobroRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  async listBillingOrders(tenantId: number, branchId: number | undefined, search: string, limit: number): Promise<BillingOrderSummary[]> {
+    // Cada palabra debe aparecer en el folio o en el nombre del paciente (así "maria lopez" encuentra a María López).
+    const palabras = search.split(/\s+/).filter(Boolean);
+    const filtros = palabras.map((palabra) => ({
+      OR: [
+        { folio: { contains: palabra } },
+        { patient: { firstName: { contains: palabra } } },
+        { patient: { lastName: { contains: palabra } } },
+      ],
+    }));
+    const orders = await this.prisma.order.findMany({
+      where: { tenantId, branchId, AND: filtros },
+      select: {
+        id: true, folio: true, status: true, createdAt: true, totalAmount: true, paidAmount: true,
+        patient: { select: { firstName: true, lastName: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return orders.map((order) => ({
+      id: order.id,
+      folio: order.folio,
+      status: order.status,
+      createdAt: order.createdAt,
+      patientName: `${order.patient.firstName} ${order.patient.lastName}`.trim(),
+      total: Number(order.totalAmount),
+      paid: Number(order.paidAmount),
+    }));
+  }
 
   async findBillingOrder(tenantId: number, orderId: number): Promise<BillingOrder | null> {
     const order = await this.prisma.order.findFirst({

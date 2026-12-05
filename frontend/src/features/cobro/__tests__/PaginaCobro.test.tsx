@@ -3,7 +3,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaCobro from '../PaginaCobro';
-import { cancelarPago, obtenerCobro, registrarPagos } from '../cobroApi';
+import { cancelarPago, listarOrdenesPorCobrar, obtenerCobro, registrarPagos } from '../cobroApi';
 import type { CobroOrden } from '../datosCobro';
 
 vi.mock('../cobroApi', async (importOriginal) => {
@@ -13,6 +13,7 @@ vi.mock('../cobroApi', async (importOriginal) => {
     obtenerCobro: vi.fn(),
     registrarPagos: vi.fn(),
     cancelarPago: vi.fn(),
+    listarOrdenesPorCobrar: vi.fn(),
   };
 });
 
@@ -234,5 +235,38 @@ describe('Pantalla de cobro (frontend)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('PENDIENTE')).toBeInTheDocument();
     expect(screen.getByText('Cancelado')).toBeInTheDocument();
+  });
+
+  describe('entrada del menú sin ?orden=', () => {
+    function renderLista() {
+      return render(
+        <MemoryRouter initialEntries={['/ordenes/cobro']}>
+          <PaginaCobro />
+        </MemoryRouter>,
+      );
+    }
+
+    it('no abre una orden fija: lista las órdenes de la sucursal activa con enlace a su cobro', async () => {
+      vi.mocked(listarOrdenesPorCobrar).mockResolvedValue([
+        { id: 25, folio: 'ORD-20261205-0013', estado: 'pending', fecha: '05 dic 2026, 13:40', paciente: 'María López García', total: 12000, pagado: 0 },
+        { id: 21, folio: 'ORD-20261205-0009', estado: 'completed', fecha: '05 dic 2026, 09:10', paciente: 'Ana Ruiz', total: 30000, pagado: 10000 },
+      ]);
+
+      renderLista();
+
+      expect(await screen.findByRole('link', { name: 'Abrir cobro de ORD-20261205-0013' })).toHaveAttribute('href', '/ordenes/cobro?orden=25');
+      expect(screen.getByText('Sin pago')).toBeInTheDocument();
+      expect(screen.getByText('Saldo $200.00')).toBeInTheDocument();
+      expect(obtenerCobro).not.toHaveBeenCalled();
+    });
+
+    it('avisa cuando la sucursal todavía no tiene órdenes', async () => {
+      vi.mocked(listarOrdenesPorCobrar).mockResolvedValue([]);
+
+      renderLista();
+
+      expect(await screen.findByText(/Aún no hay órdenes en esta sucursal/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Capturar una nueva orden' })).toHaveAttribute('href', '/recepcion/nueva-orden');
+    });
   });
 });

@@ -9,16 +9,23 @@ import { ComprobantePago } from './ComprobantePago'
 import { ROLES_CON_PERMISO_ESPECIAL } from './datosCobro'
 import type { CobroOrden } from './datosCobro'
 import { FormularioCobro } from './FormularioCobro'
+import { ListaOrdenesCobro } from './ListaOrdenesCobro'
 import type { EnvioCobro } from './FormularioCobro'
 import './cobro.css'
 
 // HU 5.3 · Total y estado de pago
-// La orden se elige con ?orden=ID en la URL (por defecto la 1, que viene en los datos de prueba).
+// La orden se elige con ?orden=ID en la URL. Sin ese parámetro (entrada del menú) se muestra la lista
+// de órdenes de la sucursal activa para elegir cuál cobrar.
 type Vista = 'cobro' | 'registrada'
 
 export default function PaginaCobro() {
   const [parametros] = useSearchParams()
-  const ordenId = Number(parametros.get('orden') ?? '1')
+  const orden = parametros.get('orden')
+  if (orden === null || orden.trim() === '') return <ListaOrdenesCobro />
+  return <CobroDeOrden key={orden} ordenId={Number(orden)} />
+}
+
+function CobroDeOrden({ ordenId }: { ordenId: number }) {
   const sesion = useSesionActiva()
   const puedeAutorizar = ROLES_CON_PERMISO_ESPECIAL.includes(sesion.rol)
 
@@ -87,6 +94,7 @@ export default function PaginaCobro() {
         <div className="sl-migas">Recepción / Nueva orden / Cobro</div>
         <h1>Cobro de la orden</h1>
         <MensajeError mensaje={errorCarga} />
+        <Link to="/ordenes/cobro">Ver las órdenes de la sucursal</Link>
       </main>
     )
   }

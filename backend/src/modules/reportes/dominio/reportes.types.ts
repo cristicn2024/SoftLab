@@ -82,3 +82,36 @@ export interface VerifiedReport {
   patient: string;
   issuedAt: Date;
 }
+
+/** Filtro de la lista de entrega: por omisión, las que aún no se entregan. */
+export type DeliveryFilter = 'pendientes' | 'entregadas' | 'todas';
+
+/** Orden de la sucursal tal como la lee el repositorio para la lista de entrega. */
+export interface DeliveryOrderRow {
+  id: number;
+  folio: string | null;
+  createdAt: Date;
+  patientName: string;
+  discountPercent: number;
+  itemPrices: number[];
+  payments: { amount: number; cancelled: boolean }[];
+  /** Estudios de la orden y cuántos tienen todos sus resultados validados. */
+  totalItems: number;
+  validatedItems: number;
+  deliveredAt: Date | null;
+}
+
+export type DeliveryState = 'entregada' | 'lista' | 'en_proceso';
+
+export interface DeliveryOrderSummary {
+  id: number;
+  folio: string | null;
+  createdAt: Date;
+  patientName: string;
+  totalItems: number;
+  validatedItems: number;
+  /** Saldo pendiente en pesos ("0.00" si está pagada). */
+  balance: string;
+  deliveredAt: Date | null;
+  state: DeliveryState;
+}

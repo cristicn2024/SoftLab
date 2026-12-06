@@ -10,6 +10,10 @@ import type { PdfRenderer, ReleaseUnit, ReportesRepository } from './reportes.re
 import type {
   Actor,
   Channel,
+  DeliveryFilter,
+  DeliveryOrderRow,
+  DeliveryOrderSummary,
+  DeliveryState,
   ReleaseOrder,
   ReleaseResult,
   ReportOrder,
@@ -44,6 +48,39 @@ export function pendingBalance(order: ReleaseOrder): number {
     if (!payment.cancelled) paid += cents(payment.amount);
   }
   return Math.max(total - paid, 0);
+}
+
+const FILTERS: string[] = ['pendientes', 'entregadas', 'todas'];
+const STATE_ORDER: Record<DeliveryState, number> = { lista: 0, en_proceso: 1, entregada: 2 };
+
+export function parseDeliveryFilter(raw: unknown): DeliveryFilter {
+  if (typeof raw === 'string' && FILTERS.includes(raw)) return raw as DeliveryFilter;
+  return 'pendientes';
+}
+
+export function summarizeDelivery(row: DeliveryOrderRow): DeliveryOrderSummary {
+  const balance = pendingBalance({
+    id: row.id,
+    status: 'pending',
+    discountPercent: row.discountPercent,
+    resultsDeliveredAt: row.deliveredAt,
+    itemPrices: row.itemPrices,
+    payments: row.payments,
+  });
+  let state: DeliveryState = 'en_proceso';
+  if (row.deliveredAt !== null) state = 'entregada';
+  else if (row.totalItems > 0 && row.validatedItems === row.totalItems) state = 'lista';
+  return {
+    id: row.id,
+    folio: row.folio,
+    createdAt: row.createdAt,
+    patientName: row.patientName,
+    totalItems: row.totalItems,
+    validatedItems: row.validatedItems,
+    balance: pesos(balance),
+    deliveredAt: row.deliveredAt,
+    state,
+  };
 }
 
 export function buildPdfData(
@@ -154,6 +191,27 @@ export class ReportesService {
       console.error(error);
       throw new ReportGenerationError();
     }
+  }
+
+  /**
+   * Lista de la pantalla de entrega: órdenes de la sucursal activa con avance de resultados y saldo.
+   * Las listas para entregar van primero; dentro de cada grupo, las más recientes.
+   */
+  async listDeliveryOrders(
+    tenantId: number,
+    branchId: number | undefined,
+    rawSearch: unknown,
+    rawFilter: unknown,
+  ): Promise<DeliveryOrderSummary[]> {
+    const search = typeof rawSearch === 'string' ? rawSearch.trim().slice(0, 100) : '';
+    const filter = parseDeliveryFilter(rawFilter);
+    let delivered: boolean | undefined;
+    if (filter === 'pendientes') delivered = false;
+    if (filter === 'entregadas') delivered = true;
+    const rows = await this.repository.listDeliveryOrders(tenantId, branchId, search, delivered, 50);
+    const summaries = rows.map(summarizeDelivery);
+    // sort es estable: conserva el orden por fecha que trae el repositorio dentro de cada estado.
+    return summaries.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]);
   }
 
   verify(token: string): Promise<VerifiedReport | null> {

@@ -5,9 +5,10 @@ import { useSesionActiva } from '../compartido/sesionContext';
 import { mensajeDeError } from '../features/cobro/cobroApi';
 import { ROLES_CON_PERMISO_ESPECIAL } from '../features/cobro/datosCobro';
 
-interface Props { orderId: number; isOpen: boolean; onClose: () => void }
+// titulo describe la orden en el encabezado (por ejemplo, folio y paciente); por omisión, "Orden {id}".
+interface Props { orderId: number; isOpen: boolean; onClose: () => void; titulo?: string }
 
-export function ReportViewerModal({ orderId, isOpen, onClose }: Props) {
+export function ReportViewerModal({ orderId, isOpen, onClose, titulo }: Props) {
   const sesion = useSesionActiva()
   const [pdf, setPdf] = useState('');
   const [error, setError] = useState('');
@@ -45,7 +46,7 @@ export function ReportViewerModal({ orderId, isOpen, onClose }: Props) {
     position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', display: 'flex',
     justifyContent: 'center', alignItems: 'center', zIndex: 1000,
   }}><section style={{ background: 'white', padding: 24, width: '85%', height: '90%', overflow: 'auto' }}>
-    <h2>Entrega de resultados · Orden {orderId}</h2>
+    <h2>Entrega de resultados · {titulo ?? `Orden ${orderId}`}</h2>
     <label>Canal <select value={channel} disabled={busy} onChange={e => { setChannel(e.target.value); setPdf(''); }}>
       <option value="counter">Mostrador</option><option value="print">Impresión</option>
       <option value="email">Correo (descargar para adjuntar)</option><option value="portal">Portal</option>

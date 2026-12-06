@@ -1,5 +1,6 @@
 import type { PdfRenderer, ReleaseUnit, ReportesRepository } from './reportes.repository';
 import type {
+  DeliveryOrderRow,
   ReleaseOrder,
   ReportOrder,
   ReportPdfData,
@@ -13,6 +14,15 @@ export interface StoredOrder {
   qrToken: string | null;
   delivered: Date | null;
   issuedPdf?: Buffer;
+  branchId: number;
+  totalItems: number;
+  validatedItems: number;
+}
+
+export interface DeliveryExtras {
+  branchId?: number;
+  totalItems?: number;
+  validatedItems?: number;
 }
 
 export interface LogEntry {
@@ -78,13 +88,50 @@ export class FakeRepository implements ReportesRepository {
   template: ReportTemplateData | null = TEMPLATE;
   readonly verified = new Map<string, VerifiedReport>();
 
-  add(tenantId: number, release: ReleaseOrder) {
+  add(tenantId: number, release: ReleaseOrder, extras: DeliveryExtras = {}) {
     this.orders.set(`${tenantId}:${release.id}`, {
       release,
       report: reportOrder(release.id),
       qrToken: null,
       delivered: release.resultsDeliveredAt,
+      branchId: extras.branchId ?? 1,
+      totalItems: extras.totalItems ?? release.itemPrices.length,
+      validatedItems: extras.validatedItems ?? 0,
     });
+  }
+
+  async listDeliveryOrders(
+    tenantId: number,
+    branchId: number | undefined,
+    search: string,
+    delivered: boolean | undefined,
+    limit: number,
+  ): Promise<DeliveryOrderRow[]> {
+    const palabras = search.toLowerCase().split(/s+/).filter(Boolean);
+    const rows: DeliveryOrderRow[] = [];
+    for (const [clave, stored] of this.orders) {
+      if (!clave.startsWith(`${tenantId}:`) || stored.release.status === 'cancelled') continue;
+      if (branchId !== undefined && stored.branchId !== branchId) continue;
+      if (delivered !== undefined && (stored.delivered !== null) !== delivered) continue;
+      const patientName = `${stored.report.patient.firstName} ${stored.report.patient.lastName}`;
+      const texto = `${stored.report.folio ?? ''} ${patientName}`.toLowerCase();
+      if (!palabras.every((palabra) => texto.includes(palabra))) continue;
+      rows.push({
+        id: stored.release.id,
+        folio: stored.report.folio,
+        createdAt: stored.report.createdAt,
+        patientName,
+        discountPercent: stored.release.discountPercent,
+        itemPrices: stored.release.itemPrices,
+        payments: stored.release.payments,
+        totalItems: stored.totalItems,
+        validatedItems: stored.validatedItems,
+        deliveredAt: stored.delivered,
+      });
+    }
+    // Más recientes primero: en los escenarios, el id mayor es la orden más nueva.
+    rows.sort((a, b) => b.id - a.id);
+    return rows.slice(0, limit);
   }
 
   stored(tenantId: number, orderId: number): StoredOrder | undefined {

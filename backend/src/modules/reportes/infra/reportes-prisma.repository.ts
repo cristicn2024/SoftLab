@@ -4,6 +4,7 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type { ReleaseUnit, ReportesRepository } from '../dominio/reportes.repository';
 import type {
+  DeliveryOrderRow,
   ReleaseOrder,
   ReportItem,
   ReportOrder,
@@ -153,6 +154,61 @@ export class ReportesPrismaRepository implements ReportesRepository {
       return work(new PrismaReleaseUnit(tx, tenantId, orderId));
     }
     return prisma.$transaction(inTransaction, { timeout: 60000 });
+  }
+
+  async listDeliveryOrders(
+    tenantId: number,
+    branchId: number | undefined,
+    search: string,
+    delivered: boolean | undefined,
+    limit: number,
+  ): Promise<DeliveryOrderRow[]> {
+    // Cada palabra debe aparecer en el folio o en el nombre del paciente (así "maria lopez" encuentra a María López).
+    const palabras = search.split(/\s+/).filter(Boolean);
+    const filtros = palabras.map((palabra) => ({
+      OR: [
+        { folio: { contains: palabra } },
+        { patient: { firstName: { contains: palabra } } },
+        { patient: { lastName: { contains: palabra } } },
+      ],
+    }));
+    let entregada = {};
+    if (delivered === true) entregada = { resultsDeliveredAt: { not: null } };
+    if (delivered === false) entregada = { resultsDeliveredAt: null };
+    const orders = await this.prisma.order.findMany({
+      where: { tenantId, branchId, status: { not: 'cancelled' }, ...entregada, AND: filtros },
+      select: {
+        id: true,
+        folio: true,
+        createdAt: true,
+        discountPercent: true,
+        resultsDeliveredAt: true,
+        patient: { select: { firstName: true, lastName: true } },
+        items: { select: { price: true, testResults: { select: { status: true } } } },
+        payments: { select: { amount: true, cancelled: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return orders.map((order) => {
+      let validatedItems = 0;
+      for (const item of order.items) {
+        // Un estudio está listo cuando tiene resultados y todos están validados.
+        if (item.testResults.length > 0 && item.testResults.every((result) => result.status === 'validated')) validatedItems++;
+      }
+      return {
+        id: order.id,
+        folio: order.folio,
+        createdAt: order.createdAt,
+        patientName: `${order.patient.firstName} ${order.patient.lastName}`.trim(),
+        discountPercent: order.discountPercent,
+        itemPrices: order.items.map((item) => Number(item.price)),
+        payments: order.payments.map((payment) => ({ amount: Number(payment.amount), cancelled: payment.cancelled })),
+        totalItems: order.items.length,
+        validatedItems,
+        deliveredAt: order.resultsDeliveredAt,
+      };
+    });
   }
 
   async findVerified(token: string): Promise<VerifiedReport | null> {

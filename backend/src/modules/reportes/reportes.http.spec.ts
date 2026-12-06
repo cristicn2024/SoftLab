@@ -136,4 +136,20 @@ describe('API de entrega de informes', () => {
     expect(falso.status).toBe(404);
     expect(falso.body).toEqual({ valid: false, message: 'Documento no auténtico' });
   });
+
+  it('lista las órdenes por entregar de la sucursal activa', async () => {
+    repositorio.add(1, releaseOrder(4), { branchId: 2 });
+    repositorio.add(1, releaseOrder(5, { payments: [{ amount: 100, cancelled: false }] }), { validatedItems: 1 });
+    const res = await request(app.getHttpServer()).get('/api/reports/orders').set({ ...RECEPCION, 'x-branch-id': '1' });
+    expect(res.status).toBe(200);
+    expect(res.body.map((o: { id: number }) => o.id)).toEqual([5, 2, 1]);
+    expect(res.body[0]).toMatchObject({ id: 5, folio: 'SL-5', patientName: 'Paciente Orden 5', state: 'lista', balance: '0.00', totalItems: 1, validatedItems: 1 });
+    expect(res.body[2]).toMatchObject({ id: 1, state: 'en_proceso', balance: '100.00' });
+
+    const norte = await request(app.getHttpServer()).get('/api/reports/orders').set({ ...RECEPCION, 'x-branch-id': '2' });
+    expect(norte.body.map((o: { id: number }) => o.id)).toEqual([4]);
+
+    const busqueda = await request(app.getHttpServer()).get('/api/reports/orders?q=orden 2&estado=todas').set({ ...RECEPCION, 'x-branch-id': '1' });
+    expect(busqueda.body.map((o: { id: number }) => o.id)).toEqual([2]);
+  });
 });

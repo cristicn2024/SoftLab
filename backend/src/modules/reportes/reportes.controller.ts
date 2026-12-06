@@ -23,6 +23,12 @@ function actorDe(sesion: Sesion): Actor {
 export class ReportesController {
   constructor(private readonly servicio: ReportesService) {}
 
+  // Solo órdenes de la sucursal activa de la sesión, igual que el cobro.
+  @Get('reports/orders')
+  listar(@UsuarioActual() sesion: Sesion, @Query('q') q?: unknown, @Query('estado') estado?: unknown) {
+    return this.servicio.listDeliveryOrders(sesion.tenantId, sesion.sucursalId, q, estado);
+  }
+
   @EnSucursal('order', 'orderId')
   @Get('reports/orders/:orderId/pdf')
   obtener(

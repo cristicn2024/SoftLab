@@ -9,7 +9,7 @@ import {
   ReportGenerationError,
 } from './reportes.errors';
 import { FakeRenderer, FakeRepository, releaseOrder } from './reportes.escenarios';
-import { buildPdfData, parseChannel, pendingBalance, ReportesService } from './reportes.service';
+import { buildPdfData, parseChannel, parseDeliveryFilter, pendingBalance, ReportesService, summarizeDelivery } from './reportes.service';
 import type { Actor, Channel, ReleaseOrder } from './reportes.types';
 
 const NOW = new Date(2026, 10, 3, 10, 0);
@@ -195,4 +195,48 @@ test('verify entrega los datos o nada', async () => {
   repository.verified.set('abc', { laboratory: 'Lab', patient: 'Ana Pérez', issuedAt: NOW });
   assert.deepEqual(await service.verify('abc'), { laboratory: 'Lab', patient: 'Ana Pérez', issuedAt: NOW });
   assert.equal(await service.verify('nope'), null);
+});
+
+test('la lista de entrega pone primero las órdenes listas y calcula el saldo', async () => {
+  const repository = new FakeRepository();
+  repository.add(1, releaseOrder(1, { payments: [{ amount: 100, cancelled: false }] }), { totalItems: 2, validatedItems: 1 });
+  repository.add(1, releaseOrder(2, { payments: [{ amount: 100, cancelled: false }] }), { totalItems: 1, validatedItems: 1 });
+  repository.add(1, releaseOrder(3, { itemPrices: [100, 150], payments: [{ amount: 50, cancelled: false }, { amount: 200, cancelled: true }] }));
+  repository.add(1, releaseOrder(4, { resultsDeliveredAt: NOW }), { totalItems: 1, validatedItems: 1 });
+  repository.add(1, releaseOrder(5, { status: 'cancelled' }));
+  repository.add(1, releaseOrder(6), { branchId: 2 });
+  const service = new ReportesService(repository, new FakeRenderer());
+
+  const pendientes = await service.listDeliveryOrders(1, 1, undefined, undefined);
+  assert.deepEqual(pendientes.map((orden) => [orden.id, orden.state]), [[2, 'lista'], [3, 'en_proceso'], [1, 'en_proceso']]);
+  assert.equal(pendientes[0].balance, '0.00');
+  assert.equal(pendientes[1].balance, '200.00');
+  assert.equal(pendientes[2].validatedItems, 1);
+  assert.equal(pendientes[2].totalItems, 2);
+
+  const entregadas = await service.listDeliveryOrders(1, 1, '', 'entregadas');
+  assert.deepEqual(entregadas.map((orden) => [orden.id, orden.state]), [[4, 'entregada']]);
+
+  const todas = await service.listDeliveryOrders(1, undefined, '', 'todas');
+  assert.deepEqual(todas.map((orden) => orden.id), [2, 6, 3, 1, 4]);
+
+  const busqueda = await service.listDeliveryOrders(1, 1, '  orden 3 ', 'todas');
+  assert.deepEqual(busqueda.map((orden) => orden.id), [3]);
+});
+
+test('el filtro desconocido de la lista de entrega vuelve a pendientes', () => {
+  assert.equal(parseDeliveryFilter('entregadas'), 'entregadas');
+  assert.equal(parseDeliveryFilter('todas'), 'todas');
+  assert.equal(parseDeliveryFilter('borradas'), 'pendientes');
+  assert.equal(parseDeliveryFilter(['todas']), 'pendientes');
+  assert.equal(parseDeliveryFilter(undefined), 'pendientes');
+});
+
+test('una orden sin estudios no está lista para entregar', () => {
+  const resumen = summarizeDelivery({
+    id: 9, folio: null, createdAt: NOW, patientName: 'Ana', discountPercent: 10, itemPrices: [200], payments: [],
+    totalItems: 0, validatedItems: 0, deliveredAt: null,
+  });
+  assert.equal(resumen.state, 'en_proceso');
+  assert.equal(resumen.balance, '180.00');
 });

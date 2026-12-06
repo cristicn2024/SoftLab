@@ -29,6 +29,7 @@ function pdfBlob() {
 describe('Pantalla de entrega de resultados (frontend)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.get).mockResolvedValue({ data: [] } as never);
     (URL as any).createObjectURL = vi.fn(() => 'blob:informe-42');
     (URL as any).revokeObjectURL = vi.fn();
   });
@@ -37,29 +38,8 @@ describe('Pantalla de entrega de resultados (frontend)', () => {
     vi.restoreAllMocks();
   });
 
-  it('valida el número de orden antes de abrir la consulta', () => {
-    renderPage();
-
-    const boton = screen.getByRole('button', { name: 'Consultar entrega' });
-    expect(boton).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText(/Número de orden/i), {
-      target: { value: '0' },
-    });
-    expect(boton).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText(/Número de orden/i), {
-      target: { value: '42' },
-    });
-    expect(boton).toBeEnabled();
-  });
-
   it('abre el modal de entrega con la orden indicada en la URL', async () => {
     renderPage('/entrega?orden=42');
-
-    expect(screen.getByLabelText(/Número de orden/i)).toHaveValue(42);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Consultar entrega' }));
 
     expect(
       await screen.findByRole('dialog', { name: 'Entrega de resultados' }),
@@ -74,7 +54,6 @@ describe('Pantalla de entrega de resultados (frontend)', () => {
     (api.post as any).mockResolvedValue({ data: pdfBlob() });
     renderPage('/entrega?orden=42');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Consultar entrega' }));
     await screen.findByRole('dialog', { name: 'Entrega de resultados' });
 
     fireEvent.change(screen.getByLabelText('Canal'), {
@@ -113,7 +92,6 @@ describe('Pantalla de entrega de resultados (frontend)', () => {
       .mockResolvedValueOnce({ data: pdfBlob() });
 
     renderPage('/entrega?orden=42');
-    fireEvent.click(screen.getByRole('button', { name: 'Consultar entrega' }));
     await screen.findByRole('dialog', { name: 'Entrega de resultados' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Obtener resultados' }));
@@ -156,7 +134,6 @@ describe('Pantalla de entrega de resultados (frontend)', () => {
     (api.post as any).mockRejectedValue(new Error('falló la red'));
     renderPage('/entrega?orden=42');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Consultar entrega' }));
     await screen.findByRole('dialog', { name: 'Entrega de resultados' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Obtener resultados' }));
@@ -169,17 +146,16 @@ describe('Pantalla de entrega de resultados (frontend)', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('cierra el modal de entrega sin perder la orden capturada', async () => {
+  it('al cerrar el modal vuelve a pedir la lista', async () => {
     renderPage('/entrega?orden=42');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Consultar entrega' }));
     await screen.findByRole('dialog', { name: 'Entrega de resultados' });
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
 
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
 
     expect(
       screen.queryByRole('dialog', { name: 'Entrega de resultados' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Número de orden/i)).toHaveValue(42);
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
   });
 });

@@ -21,13 +21,13 @@ function renderPage() {
 
 async function abrirModal() {
   renderPage();
-  fireEvent.click(screen.getByRole('button', { name: 'Consultar entrega' }));
   await screen.findByRole('dialog', { name: 'Entrega de resultados' });
 }
 
 describe('HU-06 · emisión e impresión del informe PDF validado', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.get).mockResolvedValue({ data: [] } as never);
     (URL as any).createObjectURL = vi.fn(() => 'blob:informe-42');
     (URL as any).revokeObjectURL = vi.fn();
   });

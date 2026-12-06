@@ -1,0 +1,162 @@
+.en-tarjeta {
+  background: var(--sl-superficie);
+  border: 1px solid var(--sl-linea);
+  border-radius: 2px;
+  padding: 20px;
+}
+
+.en-tarjeta + .en-tarjeta {
+  margin-top: 20px;
+}
+
+.en-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.en-filtros {
+  display: inline-flex;
+  border: 1px solid var(--sl-acento);
+  border-radius: 2px;
+}
+
+.en-filtro {
+  padding: 8px 16px;
+  border: 0;
+  background: var(--sl-superficie);
+  color: var(--sl-acento);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.en-filtro + .en-filtro {
+  border-left: 1px solid var(--sl-acento);
+}
+
+.en-filtro[aria-pressed='true'] {
+  background: var(--sl-acento);
+  color: var(--sl-superficie);
+}
+
+.en-buscar {
+  flex: 1;
+  min-width: 240px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--sl-linea);
+  border-radius: 2px;
+  background: #fff;
+  font: inherit;
+}
+
+.en-buscar::placeholder {
+  color: #8f9592;
+  opacity: 1;
+}
+
+.en-filtro:focus-visible,
+.en-buscar:focus-visible,
+.en-boton:focus-visible {
+  outline: 2px solid var(--sl-acento);
+  outline-offset: 2px;
+}
+
+.en-tabla {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.en-tabla th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--sl-linea);
+  color: var(--sl-secundario);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.en-tabla td {
+  padding: 12px;
+  border-bottom: 1px solid var(--sl-linea);
+  vertical-align: middle;
+}
+
+.en-tabla tr:last-child td {
+  border-bottom: 0;
+}
+
+.en-derecha {
+  text-align: right;
+}
+
+.en-mono {
+  font-family: 'IBM Plex Mono', monospace;
+  white-space: nowrap;
+}
+
+.en-secundario {
+  color: var(--sl-secundario);
+}
+
+.en-etiqueta {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.en-lista,
+.en-pagada {
+  background: #e3eee7;
+  color: var(--sl-acento);
+}
+
+.en-proceso {
+  background: #ede9df;
+  color: var(--sl-secundario);
+}
+
+.en-saldo {
+  background: #fbe9e7;
+  color: var(--sl-alerta);
+}
+
+.en-boton {
+  padding: 7px 14px;
+  border: 1px solid var(--sl-acento);
+  border-radius: 2px;
+  background: var(--sl-superficie);
+  color: var(--sl-acento);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.en-boton.en-primario {
+  background: var(--sl-acento);
+  color: var(--sl-superficie);
+}
+
+.en-vacio {
+  margin: 0;
+  color: var(--sl-secundario);
+}
+
+.en-desplazable {
+  overflow-x: auto;
+}
+
+.en-fecha {
+  white-space: nowrap;
+}
+
+.en-paciente {
+  min-width: 160px;
+}

@@ -1,4 +1,4 @@
-import type { ReleaseOrder, ReportOrder, ReportPdfData, ReportTemplateData, VerifiedReport } from './reportes.types';
+import type { DeliveryOrderRow, ReleaseOrder, ReportOrder, ReportPdfData, ReportTemplateData, VerifiedReport } from './reportes.types';
 
 export interface ReleaseUnit {
   findIssuedPdf(): Promise<Buffer | null>;
@@ -14,6 +14,14 @@ export interface ReleaseUnit {
 export interface ReportesRepository {
   transaction<T>(tenantId: number, orderId: number, work: (unit: ReleaseUnit) => Promise<T>): Promise<T>;
   findVerified(token: string): Promise<VerifiedReport | null>;
+  /** Órdenes no canceladas de la sucursal (todas si branchId es undefined), más recientes primero. */
+  listDeliveryOrders(
+    tenantId: number,
+    branchId: number | undefined,
+    search: string,
+    delivered: boolean | undefined,
+    limit: number,
+  ): Promise<DeliveryOrderRow[]>;
 }
 
 export interface PdfRenderer {

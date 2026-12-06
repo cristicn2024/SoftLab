@@ -233,6 +233,9 @@ describe('Crear estudio paso a paso', () => {
     abrir('/catalogo/estudios/nuevo')
     expect(await screen.findByRole('heading', { name: 'Nuevo estudio' })).toBeInTheDocument()
     expect(obtenerEstudio).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Clave única *')).toHaveAttribute('placeholder', 'Ej. GLU001')
+    expect(screen.getByLabelText('Nombre del estudio *')).toHaveAttribute('placeholder', 'Ej. Glucosa en ayuno')
+    expect(screen.getByLabelText('Precio *')).toHaveAttribute('placeholder', 'Ej. $350.00')
 
     fireEvent.change(screen.getByLabelText('Clave única *'), { target: { value: 'glu001' } })
     fireEvent.change(screen.getByLabelText('Precio *'), { target: { value: '$150' } })

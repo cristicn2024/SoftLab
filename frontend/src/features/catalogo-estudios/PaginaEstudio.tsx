@@ -67,6 +67,12 @@ function Opciones({ lista }: { lista: string[] }) {
   return <>{opciones}</>
 }
 
+// Mientras el selector está en su opción vacía ("Selecciona…"), el texto se ve tenue como un texto guía.
+function claseSelector(valor: string): string {
+  if (valor === '') return 'ce-control ce-vacio'
+  return 'ce-control'
+}
+
 function CajaDeError({ mensaje }: { mensaje: string }) {
   return (
     <div className="ce-error" role="alert">
@@ -342,7 +348,7 @@ function AsistenteEstudio({ idEstudio }: { idEstudio: string | undefined }) {
       <div className="ce-campos">
         <div className="ce-fila-campos">
           <Campo etiqueta="Clave única *" id="ce-clave">
-            <input id="ce-clave" className="ce-control" required maxLength={30} value={f.code} onChange={(e) => cambiar({ code: e.target.value })} />
+            <input id="ce-clave" className="ce-control" placeholder="Ej. GLU001" required maxLength={30} value={f.code} onChange={(e) => cambiar({ code: e.target.value })} />
           </Campo>
           {creando && (
             <Campo etiqueta="Precio *" id="ce-precio">
@@ -350,7 +356,7 @@ function AsistenteEstudio({ idEstudio }: { idEstudio: string | undefined }) {
                 id="ce-precio"
                 className="ce-control"
                 inputMode="decimal"
-                placeholder="$0.00"
+                placeholder="Ej. $350.00"
                 value={precio}
                 onChange={(e) => {
                   setPrecio(e.target.value)
@@ -361,12 +367,12 @@ function AsistenteEstudio({ idEstudio }: { idEstudio: string | undefined }) {
           )}
         </div>
         <Campo etiqueta="Nombre del estudio *" id="ce-nombre">
-          <input id="ce-nombre" className="ce-control" required maxLength={150} value={f.name} onChange={(e) => cambiar({ name: e.target.value })} />
+          <input id="ce-nombre" className="ce-control" placeholder="Ej. Glucosa en ayuno" required maxLength={150} value={f.name} onChange={(e) => cambiar({ name: e.target.value })} />
         </Campo>
         <div className="ce-fila-campos">
           <Campo etiqueta="Área / departamento *" id="ce-area">
             <div className="ce-selector">
-              <select id="ce-area" className="ce-control" value={f.department} onChange={(e) => cambiar({ department: e.target.value })}>
+              <select id="ce-area" className={claseSelector(f.department)} value={f.department} onChange={(e) => cambiar({ department: e.target.value })}>
                 <option value="">Selecciona un área</option>
                 <Opciones lista={opcionesCon(AREAS, f.department)} />
               </select>
@@ -392,7 +398,7 @@ function AsistenteEstudio({ idEstudio }: { idEstudio: string | undefined }) {
           <div className="ce-fila-campos">
             <Campo etiqueta="Tipo de muestra *" id="ce-tipo-muestra">
               <div className="ce-selector">
-                <select id="ce-tipo-muestra" className="ce-control" value={f.sampleType} onChange={(e) => cambiar({ sampleType: e.target.value })}>
+                <select id="ce-tipo-muestra" className={claseSelector(f.sampleType)} value={f.sampleType} onChange={(e) => cambiar({ sampleType: e.target.value })}>
                   <option value="">Selecciona la muestra</option>
                   <Opciones lista={opcionesCon(MUESTRAS, f.sampleType)} />
                 </select>
@@ -409,7 +415,7 @@ function AsistenteEstudio({ idEstudio }: { idEstudio: string | undefined }) {
           </div>
           <div className="ce-fila-campos">
             <Campo etiqueta="Volumen requerido" id="ce-volumen" ayuda="Número y unidad, por ejemplo 3 ml. Déjalo vacío si no aplica.">
-              <input id="ce-volumen" className="ce-control" placeholder="3 ml" value={f.volumen} onChange={(e) => cambiar({ volumen: e.target.value })} />
+              <input id="ce-volumen" className="ce-control" placeholder="Ej. 3 ml" value={f.volumen} onChange={(e) => cambiar({ volumen: e.target.value })} />
             </Campo>
             <Campo etiqueta="Aplica a" id="ce-sexo" ayuda="Opciones: Ambos, Solo femenino, Solo masculino">
               <div className="ce-selector">
@@ -431,8 +437,10 @@ function AsistenteEstudio({ idEstudio }: { idEstudio: string | undefined }) {
   }
 
   function renderIndicaciones(f: FormularioEstudio) {
-    let placeholderNuevo = 'Escribe la indicación'
-    if (tipoNuevo === 'ayuno') placeholderNuevo = 'Horas de ayuno (0 si no requiere)'
+    let placeholderNuevo = 'Ej. Acudir antes de las 9:00'
+    if (tipoNuevo === 'preparacion') placeholderNuevo = 'Ej. Recolectar la primera orina de la mañana'
+    if (tipoNuevo === 'medicamentos') placeholderNuevo = 'Ej. Suspender biotina 48 h antes'
+    if (tipoNuevo === 'ayuno') placeholderNuevo = 'Ej. 8 (escribe 0 si no requiere ayuno)'
     return (
       <>
         <div className="ce-indicaciones">
@@ -532,7 +540,7 @@ function AsistenteEstudio({ idEstudio }: { idEstudio: string | undefined }) {
             <div className="ce-selector">
               <select
                 id="ce-laboratorio"
-                className="ce-control"
+                className={claseSelector(f.externalLabId)}
                 disabled={externoApagado}
                 value={f.externalLabId}
                 onChange={(e) => cambiar({ externalLabId: e.target.value })}
@@ -555,6 +563,7 @@ function AsistenteEstudio({ idEstudio }: { idEstudio: string | undefined }) {
                 min={1}
                 max={365}
                 step={1}
+                placeholder="Ej. 5"
                 disabled={externoApagado}
                 value={f.turnaroundDays}
                 onChange={(e) => cambiar({ turnaroundDays: e.target.value })}
@@ -565,7 +574,7 @@ function AsistenteEstudio({ idEstudio }: { idEstudio: string | undefined }) {
                 id="ce-maquila"
                 className="ce-control"
                 inputMode="decimal"
-                placeholder="$0.00"
+                placeholder="Ej. $90.00"
                 disabled={externoApagado}
                 value={f.outsourcingCost}
                 onChange={(e) => cambiar({ outsourcingCost: e.target.value })}

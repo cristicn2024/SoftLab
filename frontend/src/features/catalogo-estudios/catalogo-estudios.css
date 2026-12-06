@@ -704,3 +704,17 @@
     flex-direction: column;
   }
 }
+
+/* Texto guía dentro de los campos: tenue y desaparece al escribir. */
+.ce-control::placeholder {
+  color: #8f9592;
+  opacity: 1;
+}
+
+.ce-control.ce-vacio {
+  color: #8f9592;
+}
+
+.ce-control.ce-vacio option {
+  color: var(--ce-tinta);
+}

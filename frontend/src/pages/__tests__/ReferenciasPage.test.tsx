@@ -80,6 +80,23 @@ describe('HU 1.2 · rangos de referencia paso a paso', () => {
     expect(screen.getByText('Paso 3 de 5 · Valores')).toBeInTheDocument();
   });
 
+  it('las semanas solo aparecen con una condición y el error se marca dentro del rango', async () => {
+    await elegirParametro();
+    siguiente();
+    expect(screen.queryByLabelText('Semana inicial')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Condición especial'), { target: { value: 'jjj' } });
+    fireEvent.change(screen.getByLabelText('Semana inicial'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Semana final'), { target: { value: '0' } });
+    siguiente();
+    const aviso = screen.getByRole('alert');
+    expect(aviso).toHaveTextContent('La semana final debe ser mayor que la inicial (por ejemplo, 0 a 14). Si la condición no se mide en semanas, deja ambas vacías.');
+    expect(aviso.closest('fieldset')).toHaveClass('rf-rango-error');
+
+    fireEvent.change(screen.getByLabelText('Semana inicial'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Semana final'), { target: { value: '' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('captura un rango numérico con la referencia sugerida y lo guarda', async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { id: 9 } });
     await elegirParametro();

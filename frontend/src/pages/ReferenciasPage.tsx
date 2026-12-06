@@ -11,7 +11,9 @@ import {
   PASO_VALORES,
   PASO_VIGENCIA,
   problemaDePoblacion,
+  problemaDePoblacionDeRango,
   problemaDeValores,
+  problemaDeValoresDeRango,
   problemaDeVigencia,
   rangosParaEnviar,
   rangoVacio,
@@ -309,6 +311,20 @@ export default function ReferenciasPage() {
     )
   }
 
+  function claseRango(indice: number): string {
+    return problemasPorRango[indice] ? 'rf-rango rf-rango-error' : 'rf-rango'
+  }
+
+  function errorDeRango(indice: number) {
+    const problema = problemasPorRango[indice]
+    if (!problema) return null
+    return (
+      <p className="rf-error" role={indice === primerRangoConProblema ? 'alert' : undefined}>
+        {problema}
+      </p>
+    )
+  }
+
   function renderParametro() {
     return (
       <div className="rf-campos">
@@ -395,11 +411,11 @@ export default function ReferenciasPage() {
     return (
       <>
         <p className="rf-secundario">
-          La edad final y la semana final no se incluyen: un rango de 0 a 18 años aplica hasta los 17. Deja vacía la edad final del último rango
-          (sin límite). La condición debe coincidir con la registrada en el paciente.
+          La edad final no se incluye: un rango de 0 a 18 años aplica hasta los 17. Deja vacía la edad final del último rango (sin límite). La
+          condición especial es opcional y debe coincidir con la registrada en el paciente.
         </p>
         {rangos.map((rango, i) => (
-          <fieldset key={i} className="rf-rango">
+          <fieldset key={i} className={claseRango(i)}>
             <legend>Rango {i + 1}</legend>
             <div className="rf-rejilla">
               <Campo etiqueta="Sexo" id={`rf-sexo-${i}`}>
@@ -423,16 +439,22 @@ export default function ReferenciasPage() {
               <Campo etiqueta="Edad final" id={`rf-edad-max-${i}`}>
                 <input id={`rf-edad-max-${i}`} type="number" min={0} step={1} placeholder="Sin límite" value={rango.maxAge ?? ''} onChange={(e) => cambiarRango(i, { maxAge: numero(e.target.value) })} />
               </Campo>
-              <Campo etiqueta="Condición especial" id={`rf-condicion-${i}`}>
-                <input id={`rf-condicion-${i}`} maxLength={100} placeholder="Ej. embarazo (vacío si no aplica)" value={rango.condition} onChange={(e) => cambiarRango(i, { condition: e.target.value })} />
+              <Campo etiqueta="Condición especial" id={`rf-condicion-${i}`} ayuda="Opcional">
+                <input id={`rf-condicion-${i}`} maxLength={100} placeholder="Ej. embarazo" value={rango.condition} onChange={(e) => cambiarRango(i, { condition: e.target.value })} />
               </Campo>
-              <Campo etiqueta="Semana inicial" id={`rf-semana-min-${i}`}>
-                <input id={`rf-semana-min-${i}`} type="number" min={0} step={1} placeholder="Ej. 0" value={rango.minWeeks ?? ''} onChange={(e) => cambiarRango(i, { minWeeks: numero(e.target.value) })} />
-              </Campo>
-              <Campo etiqueta="Semana final" id={`rf-semana-max-${i}`}>
-                <input id={`rf-semana-max-${i}`} type="number" min={0} step={1} placeholder="Ej. 14" value={rango.maxWeeks ?? ''} onChange={(e) => cambiarRango(i, { maxWeeks: numero(e.target.value) })} />
-              </Campo>
+              {/* Las semanas solo aplican a condiciones que se miden en semanas (embarazo): se muestran al escribir una condición. */}
+              {(rango.condition.trim() !== '' || rango.minWeeks !== null || rango.maxWeeks !== null) && (
+                <>
+                  <Campo etiqueta="Semana inicial" id={`rf-semana-min-${i}`} ayuda="Opcional, solo si se mide en semanas">
+                    <input id={`rf-semana-min-${i}`} type="number" min={0} step={1} placeholder="Ej. 0" value={rango.minWeeks ?? ''} onChange={(e) => cambiarRango(i, { minWeeks: numero(e.target.value) })} />
+                  </Campo>
+                  <Campo etiqueta="Semana final" id={`rf-semana-max-${i}`} ayuda="No se incluye: 0 a 14 llega a la 13">
+                    <input id={`rf-semana-max-${i}`} type="number" min={0} step={1} placeholder="Ej. 14" value={rango.maxWeeks ?? ''} onChange={(e) => cambiarRango(i, { maxWeeks: numero(e.target.value) })} />
+                  </Campo>
+                </>
+              )}
             </div>
+            {errorDeRango(i)}
             <div className="rf-pie-rango">
               <span className="rf-secundario">{describirPoblacion(rango)}</span>
               <button type="button" className="rf-boton" disabled={rangos.length === 1} onClick={() => quitarRango(i)} aria-label={`Quitar rango ${i + 1}`}>
@@ -463,7 +485,7 @@ export default function ReferenciasPage() {
         {rangos.map((rango, i) => {
           const sugerida = sugerirReferencia(rango)
           return (
-            <fieldset key={i} className="rf-rango">
+            <fieldset key={i} className={claseRango(i)}>
               <legend>
                 Rango {i + 1} · {describirPoblacion(rango)}
               </legend>
@@ -512,6 +534,7 @@ export default function ReferenciasPage() {
                   <input id={`rf-metodo-${i}`} maxLength={100} placeholder="Ej. Glucosa oxidasa" value={rango.method} onChange={(e) => cambiarRango(i, { method: e.target.value })} />
                 </Campo>
               </div>
+              {errorDeRango(i)}
               {sugerida !== '' && rango.display.trim() !== sugerida && (
                 <div>
                   <button type="button" className="rf-enlace" onClick={() => cambiarRango(i, { display: sugerida })}>
@@ -608,7 +631,13 @@ export default function ReferenciasPage() {
     return renderConfirmacion()
   }
 
-  const mensajePaso = intentoAvanzar ? problemaDelPaso(paso) : ''
+  // Si el problema es de un rango en particular, el aviso va dentro de ese rango (marcado en rojo);
+  // los problemas entre rangos (huecos de edad, sexo mezclado) van al final de la tarjeta.
+  let problemasPorRango: string[] = []
+  if (intentoAvanzar && paso === PASO_POBLACION) problemasPorRango = rangos.map(problemaDePoblacionDeRango)
+  if (intentoAvanzar && paso === PASO_VALORES) problemasPorRango = rangos.map(problemaDeValoresDeRango)
+  const primerRangoConProblema = problemasPorRango.findIndex((problema) => problema !== '')
+  const mensajePaso = intentoAvanzar && primerRangoConProblema === -1 ? problemaDelPaso(paso) : ''
 
   return (
     <main className="sl-pagina rf-pagina">

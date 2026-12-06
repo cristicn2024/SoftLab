@@ -42,7 +42,8 @@ test('cada sexo y condición forma su propio grupo', () => {
 
 test('las semanas requieren condición y no pueden dejar huecos', () => {
   assert.equal(problemaDePoblacion([rango({ minWeeks: 0, maxWeeks: 14 })]), 'Las semanas requieren una condición especial (por ejemplo, embarazo).')
-  assert.equal(problemaDePoblacion([rango({ minWeeks: 0, maxWeeks: null })]), 'Escribe la semana inicial y la final, o deja ambas vacías.')
+  assert.match(problemaDePoblacion([rango({ minWeeks: 0, maxWeeks: null })]), /^Escribe la semana inicial y la final/)
+  assert.match(problemaDePoblacion([rango({ condition: 'jjj', minWeeks: 0, maxWeeks: 0 })]), /^La semana final debe ser mayor que la inicial .* deja ambas vacías\.$/)
   assert.equal(
     problemaDePoblacion([
       rango({}),

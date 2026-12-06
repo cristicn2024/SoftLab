@@ -355,3 +355,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.rf-rango.rf-rango-error {
+  border-color: var(--sl-alerta);
+  border-left-width: 4px;
+}

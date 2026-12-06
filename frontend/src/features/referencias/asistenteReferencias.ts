@@ -86,7 +86,8 @@ function enRango(numero: number): boolean {
   return Number.isFinite(numero) && Math.abs(numero) <= 99999999
 }
 
-function problemaDePoblacionDeUno(rango: Rango): string {
+/** Problema de un solo rango en el paso Población ('' si está bien); no revisa la cobertura entre rangos. */
+export function problemaDePoblacionDeRango(rango: Rango): string {
   if (rango.minAge === null) return 'Escribe la edad inicial (0 para desde el nacimiento).'
   for (const valor of [rango.minAge, rango.maxAge, rango.minWeeks, rango.maxWeeks]) {
     if (valor !== null && !enRango(valor)) return 'Revisa las edades y semanas.'
@@ -94,10 +95,12 @@ function problemaDePoblacionDeUno(rango: Rango): string {
   if (!Number.isInteger(rango.minAge) || rango.minAge < 0) return 'La edad inicial debe ser un número entero desde 0.'
   if (rango.maxAge !== null && (!Number.isInteger(rango.maxAge) || rango.maxAge <= rango.minAge)) return 'La edad final debe ser mayor que la inicial.'
   if (rango.condition.length > 100) return 'La condición especial admite máximo 100 caracteres.'
-  if ((rango.minWeeks === null) !== (rango.maxWeeks === null)) return 'Escribe la semana inicial y la final, o deja ambas vacías.'
+  if ((rango.minWeeks === null) !== (rango.maxWeeks === null)) return 'Escribe la semana inicial y la final (por ejemplo, 0 a 14), o deja ambas vacías si no aplica.'
   if (rango.minWeeks !== null && rango.maxWeeks !== null) {
     if (rango.condition.trim() === '') return 'Las semanas requieren una condición especial (por ejemplo, embarazo).'
-    if (rango.minWeeks < 0 || rango.maxWeeks <= rango.minWeeks) return 'La semana final debe ser mayor que la inicial.'
+    if (rango.minWeeks < 0 || rango.maxWeeks <= rango.minWeeks) {
+      return 'La semana final debe ser mayor que la inicial (por ejemplo, 0 a 14). Si la condición no se mide en semanas, deja ambas vacías.'
+    }
   }
   return ''
 }
@@ -107,7 +110,7 @@ export function problemaDePoblacion(rangos: Rango[]): string {
   if (rangos.length === 0) return 'Agrega al menos un rango.'
   if (rangos.length > 200) return 'Captura máximo 200 rangos.'
   for (let i = 0; i < rangos.length; i++) {
-    const problema = problemaDePoblacionDeUno(rangos[i])
+    const problema = problemaDePoblacionDeRango(rangos[i])
     if (problema !== '') return rangos.length === 1 ? problema : `Rango ${i + 1}: ${problema}`
   }
 
@@ -153,7 +156,8 @@ export function problemaDePoblacion(rangos: Rango[]): string {
   return ''
 }
 
-function problemaDeValoresDeUno(rango: Rango): string {
+/** Problema de un solo rango en el paso Valores ('' si está bien). */
+export function problemaDeValoresDeRango(rango: Rango): string {
   if (rango.unit.length > 100 || rango.method.length > 100 || rango.display.length > 100) return 'Los textos admiten máximo 100 caracteres.'
   if (rango.type === 'numeric') {
     if (rango.unit.trim() === '') return 'Escribe la unidad de medida.'
@@ -175,7 +179,7 @@ function problemaDeValoresDeUno(rango: Rango): string {
 /** Paso Valores: tipo, límites, resultado esperado, referencia visible y método de cada rango. */
 export function problemaDeValores(rangos: Rango[]): string {
   for (let i = 0; i < rangos.length; i++) {
-    const problema = problemaDeValoresDeUno(rangos[i])
+    const problema = problemaDeValoresDeRango(rangos[i])
     if (problema !== '') return rangos.length === 1 ? problema : `Rango ${i + 1}: ${problema}`
   }
   return ''

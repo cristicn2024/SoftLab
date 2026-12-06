@@ -17,7 +17,7 @@ const PaginaListaDeTrabajo = lazy(() => import('./features/lista-de-trabajo/Pagi
 const PaginaCapturaDeResultados = lazy(() => import('./features/lista-de-trabajo/PaginaCapturaDeResultados'))
 
 const PaginaEntrega = lazy(() => import('./features/entrega/PaginaEntrega'))
-const PaginaEditarEstudio = lazy(() => import('./features/catalogo-estudios/PaginaEditarEstudio'))
+const PaginaEstudio = lazy(() => import('./features/catalogo-estudios/PaginaEstudio'))
 const PaginaEstudiosExternos = lazy(() => import('./features/catalogo-estudios/PaginaEstudiosExternos'))
 const PaginaUsuarios = lazy(() => import('./features/usuarios/PaginaUsuarios'))
 const PaginaNuevoUsuario = lazy(() => import('./features/usuarios/PaginaNuevoUsuario'))
@@ -37,7 +37,8 @@ export default function App() {
               <Route path="resultados/referencias" element={<ReferenciasPage />} />
               <Route path="catalogo/estudios" element={<CatalogoPage kind="studies" />} />
               <Route path="catalogo/estudios/externos" element={<PaginaEstudiosExternos />} />
-              <Route path="catalogo/estudios/:idEstudio/editar" element={<PaginaEditarEstudio />} />
+              <Route path="catalogo/estudios/nuevo" element={<PaginaEstudio />} />
+              <Route path="catalogo/estudios/:idEstudio/editar" element={<PaginaEstudio />} />
               <Route path="catalogo/perfiles" element={<CatalogoPage kind="profiles" />} />
               <Route path="/panel" element={<main className="sl-pagina"><h1>Panel de trabajo</h1><p>Consulta con tu administrador los módulos asignados a tu rol.</p></main>} />
               <Route path="recepcion/nueva-orden" element={<OrderCapturePage />} />

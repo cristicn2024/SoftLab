@@ -1,6 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { agregarIndicacion, estudioAFormulario, formularioACuerpo, leerCosto, leerVolumen, quitarIndicacion } from './formularioEstudio.ts'
+import {
+  agregarIndicacion,
+  estudioAFormulario,
+  formularioACuerpo,
+  formularioVacio,
+  leerCosto,
+  leerPrecio,
+  leerVolumen,
+  PASO_CONFIRMACION,
+  PASO_DATOS,
+  PASO_EXTERNO,
+  PASO_INDICACIONES,
+  PASO_MUESTRA,
+  problemaDePaso,
+  quitarIndicacion,
+} from './formularioEstudio.ts'
 import type { EstudioCatalogo } from './tipos.ts'
 
 const HBA: EstudioCatalogo = {
@@ -89,4 +104,34 @@ test('agrega y quita indicaciones; el ayuno se reemplaza', () => {
   assert.equal(quitarIndicacion(otra.valor, 0).length, 2)
   assert.equal(agregarIndicacion(inicial, 'preparacion', '  ').ok, false)
   assert.equal(agregarIndicacion(inicial, 'ayuno', '80').ok, false)
+})
+
+test('cada paso del asistente valida solo sus campos', () => {
+  const vacio = formularioVacio()
+  assert.equal(problemaDePaso(vacio, PASO_DATOS, null), 'Completa la clave, el nombre y el área del estudio.')
+  assert.equal(problemaDePaso(vacio, PASO_MUESTRA, null), 'Selecciona el tipo de muestra.')
+  assert.equal(problemaDePaso(vacio, PASO_INDICACIONES, null), '')
+  assert.equal(problemaDePaso(vacio, PASO_EXTERNO, null), '')
+  assert.equal(problemaDePaso(vacio, PASO_CONFIRMACION, null), 'Completa la clave, el nombre y el área del estudio.')
+
+  const externo = { ...estudioAFormulario(HBA), externalLabId: '' }
+  assert.equal(problemaDePaso(externo, PASO_DATOS, null), '')
+  assert.equal(problemaDePaso(externo, PASO_EXTERNO, null), 'Selecciona el laboratorio que procesa el estudio.')
+  assert.equal(problemaDePaso(externo, PASO_CONFIRMACION, null), 'Selecciona el laboratorio que procesa el estudio.')
+  assert.equal(problemaDePaso({ ...externo, externalLabId: '2', turnaroundDays: '0' }, PASO_EXTERNO, null), 'El tiempo estimado de entrega debe ser de 1 a 365 días.')
+  assert.equal(problemaDePaso(estudioAFormulario(HBA), PASO_CONFIRMACION, null), '')
+})
+
+test('al crear, el paso de datos también pide el precio', () => {
+  const formulario = estudioAFormulario(HBA)
+  assert.equal(problemaDePaso(formulario, PASO_DATOS, ''), 'Escribe el precio del estudio, por ejemplo $320.00.')
+  assert.equal(problemaDePaso(formulario, PASO_DATOS, '$1,250.50'), '')
+  assert.equal(problemaDePaso(formulario, PASO_CONFIRMACION, 'abc'), 'Escribe el precio del estudio, por ejemplo $320.00.')
+})
+
+test('lee el precio como importe', () => {
+  assert.deepEqual(leerPrecio('$1,250.50'), { ok: true, valor: '1250.50' })
+  assert.deepEqual(leerPrecio('0'), { ok: true, valor: '0' })
+  assert.equal(leerPrecio('12.345').ok, false)
+  assert.equal(leerPrecio('100000000').ok, false)
 })

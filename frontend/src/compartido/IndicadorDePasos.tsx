@@ -11,6 +11,8 @@ interface Props {
   actual: number
   // Con terminado, todos los pasos se muestran completos y ya no se puede navegar entre ellos.
   terminado?: boolean
+  // Texto del contador cuando el asistente ya terminó.
+  textoTerminado?: string
   etiqueta: string
   alcanzable: (indice: number) => boolean
   onIr: (indice: number) => void
@@ -26,9 +28,9 @@ const TEXTO_ESTADO: Record<EstadoPaso, string> = {
 
 // Indicador de progreso de un asistente paso a paso: círculos numerados unidos por una línea
 // que se rellena conforme se avanza. Los pasos alcanzables se pueden pulsar para regresar o adelantar.
-export function IndicadorDePasos({ pasos, actual, terminado = false, etiqueta, alcanzable, onIr }: Props) {
+export function IndicadorDePasos({ pasos, actual, terminado = false, textoTerminado = 'Orden completada', etiqueta, alcanzable, onIr }: Props) {
   let contador = `Paso ${actual + 1} de ${pasos.length} · ${pasos[actual]?.titulo ?? ''}`
-  if (terminado) contador = 'Orden completada'
+  if (terminado) contador = textoTerminado
 
   return (
     <nav className="ip-indicador no-print" aria-label={etiqueta}>

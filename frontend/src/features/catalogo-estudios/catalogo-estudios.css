@@ -561,3 +561,146 @@
 .ce-enlace:hover {
   text-decoration: underline;
 }
+
+/* Asistente de estudio (crear / editar paso a paso) */
+
+.ce-tarjeta-paso {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--ce-lineas);
+  border-radius: 2px;
+  background: var(--ce-superficie);
+  animation: ce-aparecer 160ms ease-out;
+}
+
+.ce-tarjeta-paso h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 22px;
+  line-height: normal;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ce-tinta);
+}
+
+.ce-tarjeta-paso h2:focus {
+  outline: none;
+}
+
+@keyframes ce-aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ce-tarjeta-paso {
+    animation: none;
+  }
+}
+
+.ce-aviso-paso {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--ce-error);
+  background: #fff5f3;
+  color: var(--ce-error);
+  font-weight: 600;
+}
+
+.ce-confirmacion {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ce-confirmacion section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--ce-lineas);
+  border-radius: 2px;
+}
+
+.ce-confirmacion header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ce-confirmacion h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ce-confirmacion dl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.ce-confirmacion dl > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ce-confirmacion dt {
+  color: var(--ce-secundario);
+}
+
+.ce-confirmacion dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ce-confirmacion ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.ce-enlace {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ce-acento);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ce-enlace:focus-visible {
+  outline: 2px solid var(--ce-acento);
+  outline-offset: 2px;
+}
+
+.ce-exito {
+  border-left: 4px solid var(--ce-exito);
+}
+
+.ce-pie-formulario {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .ce-confirmacion {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ce-fila-campos {
+    flex-direction: column;
+  }
+}

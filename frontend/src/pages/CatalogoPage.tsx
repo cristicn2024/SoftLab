@@ -51,7 +51,7 @@ export default function CatalogoPage({ kind }: { kind: 'studies' | 'profiles' })
   }
   return <main className="sl-pagina">
     <h1>{kind === 'studies' ? 'Estudios' : 'Perfiles'}</h1>
-    {admin && <><button onClick={() => edit()}>Crear {kind === 'studies' ? 'estudio' : 'perfil'}</button>{' '}
+    {admin && <>{kind === 'studies' ? <Link to="/catalogo/estudios/nuevo">Crear estudio</Link> : <button onClick={() => edit()}>Crear perfil</button>}{' '}
       <button onClick={async () => { try { setAudits((await api.get('/catalogo/bitacora')).data); setShowAudit(true); } catch (e) { setError(message(e)); } }}>Ver bitácora</button>{' '}
       {kind === 'studies' && <Link to="/catalogo/estudios/externos">Estudios externos</Link>}</>}
     {error && <p role="alert">{error}</p>}

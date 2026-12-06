@@ -113,11 +113,92 @@ function horasDeAyuno(indicaciones: Indicacion[]): number | null {
   return null
 }
 
-export function formularioACuerpo(formulario: FormularioEstudio, precio: string | number): Resultado<Record<string, unknown>> {
-  if (formulario.code.trim() === '' || formulario.name.trim() === '' || formulario.department.trim() === '') {
-    return { ok: false, mensaje: 'Completa la clave, el nombre y el área del estudio.' }
+export function leerPrecio(texto: string): Resultado<string> {
+  const limpio = texto.replace(/[$,\s]/g, '')
+  if (!/^\d+(\.\d{1,2})?$/.test(limpio)) return { ok: false, mensaje: 'Escribe el precio del estudio, por ejemplo $320.00.' }
+  if (Number(limpio) > 99999999.99) return { ok: false, mensaje: 'El precio no puede ser mayor a $99,999,999.99.' }
+  return { ok: true, valor: limpio }
+}
+
+export function formularioVacio(): FormularioEstudio {
+  return {
+    code: '',
+    name: '',
+    department: '',
+    status: true,
+    sampleType: '',
+    containerType: '',
+    volumen: '',
+    genderRestriction: 'BOTH',
+    indicaciones: [],
+    esExterno: false,
+    externalLabId: '',
+    turnaroundDays: '',
+    outsourcingCost: '',
   }
-  if (formulario.sampleType.trim() === '') return { ok: false, mensaje: 'Selecciona el tipo de muestra.' }
+}
+
+// Pasos del asistente de estudio (crear o editar). Cada paso valida solo sus propios campos.
+export const PASO_DATOS = 0
+export const PASO_MUESTRA = 1
+export const PASO_INDICACIONES = 2
+export const PASO_EXTERNO = 3
+export const PASO_CONFIRMACION = 4
+
+function problemaDeDatos(formulario: FormularioEstudio): string {
+  if (formulario.code.trim() === '' || formulario.name.trim() === '' || formulario.department.trim() === '') {
+    return 'Completa la clave, el nombre y el área del estudio.'
+  }
+  return ''
+}
+
+function problemaDeMuestra(formulario: FormularioEstudio): string {
+  if (formulario.sampleType.trim() === '') return 'Selecciona el tipo de muestra.'
+  const volumen = leerVolumen(formulario.volumen)
+  if (!volumen.ok) return volumen.mensaje
+  return ''
+}
+
+function problemaExterno(formulario: FormularioEstudio): string {
+  if (!formulario.esExterno) return ''
+  if (formulario.externalLabId === '') return 'Selecciona el laboratorio que procesa el estudio.'
+  const dias = Number(formulario.turnaroundDays)
+  if (formulario.turnaroundDays.trim() === '' || !Number.isInteger(dias) || dias < 1 || dias > 365) {
+    return 'El tiempo estimado de entrega debe ser de 1 a 365 días.'
+  }
+  const costo = leerCosto(formulario.outsourcingCost)
+  if (!costo.ok) return costo.mensaje
+  return ''
+}
+
+/**
+ * Motivo por el que un paso del asistente no está completo, o '' si se puede avanzar.
+ * precio es el texto capturado al crear; al editar es null porque el precio no se cambia aquí.
+ */
+export function problemaDePaso(formulario: FormularioEstudio, paso: number, precio: string | null): string {
+  if (paso === PASO_DATOS) {
+    const problema = problemaDeDatos(formulario)
+    if (problema !== '' || precio === null) return problema
+    const leido = leerPrecio(precio)
+    if (!leido.ok) return leido.mensaje
+    return ''
+  }
+  if (paso === PASO_MUESTRA) return problemaDeMuestra(formulario)
+  if (paso === PASO_EXTERNO) return problemaExterno(formulario)
+  if (paso === PASO_CONFIRMACION) {
+    for (let anterior = PASO_DATOS; anterior < PASO_CONFIRMACION; anterior++) {
+      const problema = problemaDePaso(formulario, anterior, precio)
+      if (problema !== '') return problema
+    }
+  }
+  return ''
+}
+
+export function formularioACuerpo(formulario: FormularioEstudio, precio: string | number): Resultado<Record<string, unknown>> {
+  const datos = problemaDeDatos(formulario)
+  if (datos !== '') return { ok: false, mensaje: datos }
+  const muestra = problemaDeMuestra(formulario)
+  if (muestra !== '') return { ok: false, mensaje: muestra }
 
   const volumen = leerVolumen(formulario.volumen)
   if (!volumen.ok) return volumen
@@ -142,11 +223,9 @@ export function formularioACuerpo(formulario: FormularioEstudio, precio: string 
 
   if (!formulario.esExterno) return { ok: true, valor: cuerpo }
 
-  if (formulario.externalLabId === '') return { ok: false, mensaje: 'Selecciona el laboratorio que procesa el estudio.' }
+  const externo = problemaExterno(formulario)
+  if (externo !== '') return { ok: false, mensaje: externo }
   const dias = Number(formulario.turnaroundDays)
-  if (formulario.turnaroundDays.trim() === '' || !Number.isInteger(dias) || dias < 1 || dias > 365) {
-    return { ok: false, mensaje: 'El tiempo estimado de entrega debe ser de 1 a 365 días.' }
-  }
   const costo = leerCosto(formulario.outsourcingCost)
   if (!costo.ok) return costo
 

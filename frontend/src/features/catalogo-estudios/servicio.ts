@@ -24,3 +24,8 @@ export async function obtenerExternos(q: string, laboratorio: string, estatus: s
   })
   return respuesta.data
 }
+
+export async function crearEstudio(cuerpo: Record<string, unknown>): Promise<EstudioCatalogo> {
+  const respuesta = await api.post<EstudioCatalogo>('/catalogo/studies', cuerpo)
+  return respuesta.data
+}

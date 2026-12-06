@@ -82,6 +82,14 @@ describe('API de nueva orden', () => {
     expect(otro.body).toEqual([]);
   });
 
+  it('lista todos los conceptos del laboratorio sin necesidad de buscar', async () => {
+    const res = await request(app.getHttpServer()).get('/api/concepts').set(TENANT);
+    expect(res.status).toBe(200);
+    expect(res.body.map((c: { code: string }) => c.code)).toEqual(['BH-QA', 'PERF-QA']);
+    expect((await request(app.getHttpServer()).get('/api/concepts').set({ 'x-tenant-id': '999' })).body).toEqual([]);
+    expect((await request(app.getHttpServer()).get('/api/concepts')).status).toBe(400);
+  });
+
   it('responde si el paciente tiene una orden pendiente hoy', async () => {
     const limpio = await request(app.getHttpServer()).get('/api/orders/check-open?patientId=5').set(TENANT);
     expect(limpio.status).toBe(200);

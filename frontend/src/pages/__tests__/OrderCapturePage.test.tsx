@@ -79,7 +79,7 @@ describe('HU-07: OrderCapturePage como asistente (Frontend)', () => {
     await siguiente();
 
     await agregarEstudio('BH');
-    expect(screen.getByText('Biometría Hemática')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('Biometría Hemática')).toBeInTheDocument();
 
     await agregarEstudio('BH');
 
@@ -106,7 +106,51 @@ describe('HU-07: OrderCapturePage como asistente (Frontend)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Paso 3: Estudios/ }));
     await esperar();
-    expect(screen.getByText('Glucosa en ayuno')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('Glucosa en ayuno')).toBeInTheDocument();
+  });
+
+  it('muestra el listado completo de estudios y perfiles sin escribir en el buscador', async () => {
+    const PERFIL = { id: 20, type: 'PROFILE', code: 'QS', name: 'Química sanguínea', price: 480, genderRestriction: 'BOTH', includedTestIds: [10, 11] };
+    const BH = { ...ESTUDIO, id: 11, code: 'BH', name: 'Biometría hemática', includedTestIds: [11] };
+    simularApi({ conceptos: [BH, ESTUDIO, PERFIL] });
+    await renderNuevaOrden();
+    await elegirPaciente();
+    await siguiente();
+    await siguiente();
+
+    expect(api.get).toHaveBeenCalledWith('/concepts');
+    const listado = screen.getByRole('listbox', { name: 'Estudios y perfiles' });
+    expect(within(listado).getAllByRole('option')).toHaveLength(3);
+    expect(screen.getByText('3 conceptos disponibles')).toBeInTheDocument();
+
+    fireEvent.click(within(listado).getByRole('option', { name: /Química sanguínea/ }));
+    await esperar();
+    expect(within(screen.getByRole('table')).getByText('Química sanguínea')).toBeInTheDocument();
+    expect(within(listado).getByRole('option', { name: /Química sanguínea/ })).toHaveTextContent('✓ Agregado');
+  });
+
+  it('el buscador filtra el listado sin importar acentos y Enter agrega el resaltado', async () => {
+    const BH = { ...ESTUDIO, id: 11, code: 'BH', name: 'Biometría hemática', includedTestIds: [11] };
+    simularApi({ conceptos: [BH, ESTUDIO] });
+    await renderNuevaOrden();
+    await elegirPaciente();
+    await siguiente();
+    await siguiente();
+
+    const buscador = screen.getByPlaceholderText('Busca por clave o nombre');
+    fireEvent.change(buscador, { target: { value: 'biometria' } });
+    const listado = screen.getByRole('listbox', { name: 'Estudios y perfiles' });
+    expect(within(listado).getAllByRole('option')).toHaveLength(1);
+    expect(screen.getByText('1 de 2 coinciden con «biometria»')).toBeInTheDocument();
+
+    fireEvent.change(buscador, { target: { value: 'zzz' } });
+    expect(screen.getByText('Ningún estudio o perfil coincide con la búsqueda.')).toBeInTheDocument();
+
+    fireEvent.change(buscador, { target: { value: '' } });
+    fireEvent.keyDown(buscador, { key: 'ArrowDown' });
+    fireEvent.keyDown(buscador, { key: 'Enter' });
+    await esperar();
+    expect(within(screen.getByRole('table')).getByText('Glucosa en ayuno')).toBeInTheDocument();
   });
 
   it('carga los médicos solicitantes al abrir la pantalla, sin esperar al paciente', async () => {

@@ -301,32 +301,101 @@
   margin-bottom: 18px;
 }
 
-.oc-sugerencias {
-  position: absolute;
-  top: 66px;
-  left: 0;
-  right: 0;
-  z-index: 3;
-  max-height: 280px;
+.oc-conteo-catalogo,
+.oc-sin-coincidencias {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--sl-secundario);
+}
+
+.oc-sin-coincidencias {
+  padding: 18px;
+  border: 1px dashed var(--sl-linea);
+  text-align: center;
+  font-size: 13px;
+}
+
+/* Listado fijo de estudios y perfiles: siempre visible, el buscador solo lo filtra. */
+.oc-listado-conceptos {
+  max-height: 300px;
   margin: 0;
   padding: 0;
   overflow: auto;
   background: #fff;
   border: 1px solid var(--sl-linea);
-  box-shadow: 0 6px 14px #0002;
   list-style: none;
 }
 
-.oc-sugerencias li {
-  padding: 10px 14px;
+.oc-listado-conceptos li {
+  display: grid;
+  grid-template-columns: minmax(70px, auto) 1fr auto auto 92px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
   border-bottom: 1px solid #f0ede5;
   font-size: 13px;
   cursor: pointer;
 }
 
-.oc-sugerencias li:hover,
-.oc-sugerencias li.oc-sugerencia-activa {
+.oc-listado-conceptos li:last-child {
+  border-bottom: 0;
+}
+
+.oc-listado-conceptos li.oc-sugerencia-activa {
   background: #f2eee4;
+}
+
+.oc-concepto-clave {
+  font-weight: 700;
+}
+
+.oc-concepto-tipo {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef3ee;
+  color: #2f5d3a;
+  font-size: 11px;
+}
+
+.oc-concepto-tipo.oc-tipo-perfil {
+  background: #eceaf6;
+  color: #45367a;
+}
+
+.oc-concepto-precio {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.oc-concepto-accion {
+  color: var(--sl-secundario);
+  font-size: 12px;
+  text-align: right;
+}
+
+.oc-listado-conceptos li.oc-sugerencia-activa .oc-concepto-accion {
+  color: var(--sl-texto);
+  font-weight: 600;
+}
+
+.oc-listado-conceptos li.oc-concepto-agregado {
+  color: var(--sl-secundario);
+}
+
+.oc-listado-conceptos li.oc-concepto-agregado .oc-concepto-accion {
+  color: #2f5d3a;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .oc-listado-conceptos li {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .oc-concepto-tipo,
+  .oc-concepto-accion {
+    display: none;
+  }
 }
 
 .oc-vacio {

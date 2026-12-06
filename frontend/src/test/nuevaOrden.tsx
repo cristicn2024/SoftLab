@@ -59,7 +59,7 @@ export function simularApi(opciones: OpcionesApi = {}) {
     if (url.includes('/branches')) return Promise.resolve({ data: [{ id: 1, name: 'Sucursal Central' }] });
     if (url.includes('/doctors')) return errorMedicos ? Promise.reject(errorMedicos) : Promise.resolve({ data: medicos });
     if (url.includes('/check-open')) return Promise.resolve({ data: { hasOpenOrder: false } });
-    if (url.includes('/concepts/search')) return Promise.resolve({ data: conceptos });
+    if (url.includes('/concepts')) return Promise.resolve({ data: conceptos });
     return Promise.resolve({ data: [] });
   });
   (api.post as unknown as Mock<(url: string) => Promise<unknown>>).mockImplementation((url: string) => {

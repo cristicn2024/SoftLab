@@ -64,7 +64,7 @@ export function formatoPesos(centavos: number): string {
 }
 
 /** Busca por clave o nombre, sin importar mayúsculas ni acentos. */
-export function filtrarEstudios(estudios: EstudioDelCatalogo[], busqueda: string): EstudioDelCatalogo[] {
+export function filtrarEstudios<T extends { code: string; name: string }>(estudios: T[], busqueda: string): T[] {
   const normalizar = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const palabras = normalizar(busqueda).split(/\s+/).filter(Boolean)
   return estudios.filter((estudio) => {

@@ -39,6 +39,13 @@ test('busca estudios y perfiles activos solo del laboratorio', async () => {
   assert.deepEqual(await service.searchConcepts(99, 'QA'), []);
 });
 
+test('el listado completo trae estudios y perfiles activos del laboratorio ordenados por nombre', async () => {
+  const { service } = setup();
+  const concepts = await service.listConcepts(1);
+  assert.deepEqual(concepts.map((c) => [c.type, c.code]), [['TEST', 'BH-QA'], ['PROFILE', 'PERF-QA']]);
+  assert.deepEqual(await service.listConcepts(99), []);
+});
+
 test('el límite es de 10 estudios y 5 perfiles', async () => {
   const repository = new FakeRepository();
   for (let id = 1; id <= 14; id++) repository.addTest(1, catalogTest(id, { name: `Glucosa ${id}` }));

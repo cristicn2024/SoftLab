@@ -30,6 +30,8 @@ import type {
 
 const TESTS_LIMIT = 10;
 const PROFILES_LIMIT = 5;
+/** Tope del listado completo que Nueva orden muestra sin escribir nada. */
+const LIST_LIMIT = 1000;
 const FOLIO_ATTEMPTS = 5;
 
 export class OrdenesService {
@@ -46,6 +48,19 @@ export class OrdenesService {
     } catch (error) {
       if (error instanceof ErrorDeDominio) throw error;
       console.error('Error en searchConcepts:', error);
+      throw new ConceptSearchFailedError();
+    }
+  }
+
+  /** Todos los estudios y perfiles activos del laboratorio, ordenados por nombre (listado de Nueva orden). */
+  async listConcepts(tenantId: number): Promise<Concept[]> {
+    try {
+      const tests = await this.repository.findTests(tenantId, '', LIST_LIMIT);
+      const profiles = await this.repository.findActiveProfiles(tenantId, '', LIST_LIMIT);
+      return buildConcepts(tests, profiles).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    } catch (error) {
+      if (error instanceof ErrorDeDominio) throw error;
+      console.error('Error en listConcepts:', error);
       throw new ConceptSearchFailedError();
     }
   }

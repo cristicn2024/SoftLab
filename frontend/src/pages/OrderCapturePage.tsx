@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useSesionActiva } from '../compartido/sesionContext';
 import { IndicadorDePasos, type PasoAsistente } from '../compartido/IndicadorDePasos';
+import { filtrarEstudios } from '../features/catalogo-perfiles/formularioPerfil';
 import './OrderCapturePage.css';
 
 interface Concept {
@@ -115,9 +116,11 @@ export const OrderCapturePage: React.FC = () => {
   const [doctorsError, setDoctorsError] = useState<string>('');
   const [doctorFormError, setDoctorFormError] = useState<string>('');
 
-  // Búsqueda Predictiva y Conceptos de la Orden
+  // Listado de estudios y perfiles (se filtra con el buscador) y conceptos de la orden
   const [query, setQuery] = useState<string>('');
-  const [suggestions, setSuggestions] = useState<Concept[]>([]);
+  const [catalogo, setCatalogo] = useState<Concept[] | null>(null);
+  const [catalogoError, setCatalogoError] = useState<string>('');
+  const [intentoCatalogo, setIntentoCatalogo] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [orderItems, setOrderItems] = useState<Concept[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -180,17 +183,29 @@ export const OrderCapturePage: React.FC = () => {
     return () => { active = false; };
   }, [patient?.id, orderItems]);
 
-  // 2. Autocompletado predictivo
+  // 2. Listado completo de estudios y perfiles; el buscador solo lo filtra.
   useEffect(() => {
-    if (query.trim().length > 1) {
-      api.get('/concepts/search', { params: { q: query } }).then((res) => {
-        setSuggestions(res.data);
-        setSelectedIndex(0);
-      }).catch(() => setSuggestions([]));
-    } else {
-      setSuggestions([]);
-    }
-  }, [query]);
+    let active = true;
+    api.get('/concepts').then((res) => {
+      if (active) { setCatalogo(res.data ?? []); setCatalogoError(''); }
+    }).catch(() => {
+      if (active) setCatalogoError('No se pudo cargar el listado de estudios y perfiles.');
+    });
+    return () => { active = false; };
+  }, [intentoCatalogo]);
+
+  const visibles = catalogo ? filtrarEstudios(catalogo, query) : [];
+  const indiceActivo = Math.min(selectedIndex, Math.max(visibles.length - 1, 0));
+  const cambiarBusqueda = (texto: string) => {
+    setQuery(texto);
+    setSelectedIndex(0);
+    document.getElementById('oc-sugerencias')?.scrollTo?.({ top: 0 });
+  };
+
+  const resaltar = (indice: number) => {
+    setSelectedIndex(indice);
+    document.getElementById(`oc-concepto-${indice}`)?.scrollIntoView?.({ block: 'nearest' });
+  };
 
   // Al cambiar de paso, el foco va al primer campo útil (o al título del paso) para seguir con teclado.
   const primerRender = useRef(true);
@@ -211,13 +226,13 @@ export const OrderCapturePage: React.FC = () => {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : prev));
+      resaltar(Math.min(indiceActivo + 1, visibles.length - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : 0));
-    } else if (e.key === 'Enter' && !e.ctrlKey && suggestions.length > 0) {
+      resaltar(Math.max(indiceActivo - 1, 0));
+    } else if (e.key === 'Enter' && !e.ctrlKey && visibles.length > 0) {
       e.preventDefault();
-      addConcept(suggestions[selectedIndex]);
+      addConcept(visibles[indiceActivo]);
     }
   };
 
@@ -251,8 +266,7 @@ export const OrderCapturePage: React.FC = () => {
 
     setWarnings(newWarnings);
     setOrderItems([...orderItems, concept]);
-    setQuery('');
-    setSuggestions([]);
+    if (query !== '') cambiarBusqueda('');
   };
 
   const removeConcept = (index: number) => {
@@ -499,38 +513,69 @@ export const OrderCapturePage: React.FC = () => {
 
   const renderEstudiosPaso = () => (
     <>
-      {encabezadoPaso('Estudios', 'Busca estudios o perfiles por clave o nombre. Puedes mezclar estudios y perfiles.')}
+      {encabezadoPaso('Estudios', 'Elige estudios o perfiles del listado; el buscador lo filtra por clave o nombre. Puedes mezclar estudios y perfiles.')}
       <div className="oc-buscador">
         <label>Agregar estudio o perfil
           <input
             ref={searchInputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => cambiarBusqueda(e.target.value)}
             onKeyDown={handleKeyDown}
             disabled={!patient}
             placeholder="Busca por clave o nombre"
             role="combobox"
-            aria-expanded={suggestions.length > 0}
+            aria-expanded={visibles.length > 0}
             aria-controls="oc-sugerencias"
             aria-autocomplete="list"
+            aria-activedescendant={visibles.length > 0 ? `oc-concepto-${indiceActivo}` : undefined}
           />
         </label>
-        <small>Solo estudios disponibles en la sucursal con precio vigente. ↑ ↓ para elegir, Enter para agregar.</small>
-        {suggestions.length > 0 && (
-          <ul id="oc-sugerencias" className="oc-sugerencias" role="listbox">
-            {suggestions.map((item, idx) => (
-              <li
-                key={`${item.type}-${item.id}`}
-                role="option"
-                aria-selected={idx === selectedIndex}
-                className={idx === selectedIndex ? 'oc-sugerencia-activa' : undefined}
-                onClick={() => addConcept(item)}
-              >
-                <strong>[{item.code}]</strong> {item.name} — {moneda(item.price)} ({item.type === 'PROFILE' ? 'Perfil' : 'Estudio'})
-              </li>
-            ))}
-          </ul>
+        <small>Haz clic en un estudio o perfil para agregarlo. ↑ ↓ para elegir, Enter para agregar.</small>
+        {catalogoError ? (
+          <p role="alert" className="oc-texto-error">
+            {catalogoError}{' '}
+            <button type="button" className="oc-boton" onClick={() => { setCatalogoError(''); setIntentoCatalogo((n) => n + 1); }}>Reintentar</button>
+          </p>
+        ) : catalogo === null ? (
+          <p className="oc-nota" role="status">Cargando estudios y perfiles…</p>
+        ) : (
+          <>
+            <p className="oc-conteo-catalogo" role="status">
+              {query.trim() === ''
+                ? `${catalogo.length} ${catalogo.length === 1 ? 'concepto disponible' : 'conceptos disponibles'}`
+                : `${visibles.length} de ${catalogo.length} coinciden con «${query.trim()}»`}
+            </p>
+            {visibles.length === 0 ? (
+              <p className="oc-sin-coincidencias">
+                {catalogo.length === 0 ? 'El laboratorio aún no tiene estudios ni perfiles en el catálogo.' : 'Ningún estudio o perfil coincide con la búsqueda.'}
+              </p>
+            ) : (
+              <ul id="oc-sugerencias" className="oc-listado-conceptos" role="listbox" aria-label="Estudios y perfiles">
+                {visibles.map((item, idx) => {
+                  const agregado = orderItems.some((i) => i.id === item.id && i.type === item.type);
+                  const clases = [idx === indiceActivo ? 'oc-sugerencia-activa' : '', agregado ? 'oc-concepto-agregado' : ''].filter(Boolean).join(' ');
+                  return (
+                    <li
+                      key={`${item.type}-${item.id}`}
+                      id={`oc-concepto-${idx}`}
+                      role="option"
+                      aria-selected={idx === indiceActivo}
+                      className={clases || undefined}
+                      onClick={() => addConcept(item)}
+                      onMouseMove={() => { if (idx !== indiceActivo) setSelectedIndex(idx); }}
+                    >
+                      <span className="oc-concepto-clave">[{item.code}]</span>
+                      <span className="oc-concepto-nombre">{item.name}</span>
+                      <span className={`oc-concepto-tipo${item.type === 'PROFILE' ? ' oc-tipo-perfil' : ''}`}>{item.type === 'PROFILE' ? 'Perfil' : 'Estudio'}</span>
+                      <span className="oc-concepto-precio">{moneda(item.price)}</span>
+                      <span className="oc-concepto-accion">{agregado ? '✓ Agregado' : '+ Agregar'}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
         )}
       </div>
 
@@ -543,7 +588,7 @@ export const OrderCapturePage: React.FC = () => {
       {orderItems.length === 0 ? (
         <div className="oc-vacio">
           <h3>Aún no hay estudios en esta orden</h3>
-          <p>Escribe al menos dos letras de la clave o el nombre del estudio para ver sugerencias.</p>
+          <p>Haz clic en un estudio o perfil del listado de arriba para agregarlo.</p>
         </div>
       ) : (
         <div className="oc-tabla">

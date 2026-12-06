@@ -60,6 +60,11 @@ export class OrdenesController {
     return order.preAnalyticalSnapshot ?? { estudios: [], muestras: [], ayunos: [], preparacion: [], medicamentos: [], adicionales: [], conflictos: [], legacy: true };
   }
 
+  @Get('concepts')
+  listarConceptos(@UsuarioActual() sesion: Sesion) {
+    return this.servicio.listConcepts(sesion.tenantId);
+  }
+
   @Get('concepts/search')
   buscarConceptos(@UsuarioActual() sesion: Sesion, @Query('q') q: unknown) {
     return this.servicio.searchConcepts(sesion.tenantId, q);

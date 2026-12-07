@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { clinicalItemInclude, hasCompleteResults, studiesForItem } from '../../../comun/estudios-orden';
 import type { ReleaseUnit, ReportesRepository } from '../dominio/reportes.repository';
 import type {
   DeliveryOrderRow,
@@ -33,7 +34,7 @@ class PrismaReleaseUnit implements ReleaseUnit {
   async findOrder(): Promise<ReleaseOrder | null> {
     const order = await this.tx.order.findFirst({
       where: { id: this.orderId, tenantId: this.tenantId },
-      include: { items: true, payments: true },
+      include: { items: { include: clinicalItemInclude }, payments: true },
     });
     if (!order) return null;
 
@@ -49,6 +50,7 @@ class PrismaReleaseUnit implements ReleaseUnit {
       resultsDeliveredAt: order.resultsDeliveredAt,
       itemPrices,
       payments,
+      resultsComplete: order.items.length > 0 && order.items.every(hasCompleteResults),
     };
   }
 
@@ -64,7 +66,7 @@ class PrismaReleaseUnit implements ReleaseUnit {
       include: {
         patient: true,
         doctor: true,
-        items: { include: { test: true, profile: true, testResults: { include: { parameter: true }, orderBy: { id: 'asc' } } } },
+        items: { include: clinicalItemInclude },
         tenant: true,
       },
     });
@@ -72,18 +74,22 @@ class PrismaReleaseUnit implements ReleaseUnit {
 
     const items: ReportItem[] = [];
     for (const item of order.items) {
-      const results = item.testResults.length ? item.testResults : [null];
-      for (const result of results) {
-        const snapshot = result?.referenceSnapshot ? JSON.parse(result.referenceSnapshot) : null;
-        items.push({
-          testName: result?.parameter?.name ? `${item.test?.name ?? ''} · ${result.parameter.name}` : item.test?.name ?? null,
-          profileName: item.profile?.name ?? null,
-          referenceRange: snapshot ? snapshot.display ?? null : item.test?.referenceRange ?? null,
-          unit: snapshot ? snapshot.unit ?? '' : result?.parameter?.unit ?? '',
-          flag: result?.flag ?? null,
-          resultValue: result?.resultValue ?? null,
-          isAlert: result?.isAlert ?? false,
-        });
+      for (const study of studiesForItem(item)) {
+        const results = item.testResults.filter((result) =>
+          result.parameterId === null ? item.testId === study.id : study.parameters.some((p) => p.id === result.parameterId),
+        );
+        for (const result of results) {
+          const snapshot = result.referenceSnapshot ? JSON.parse(result.referenceSnapshot) : null;
+          items.push({
+            testName: result.parameter?.name ? `${study.name} · ${result.parameter.name}` : study.name,
+            profileName: item.profile?.name ?? null,
+            referenceRange: snapshot ? snapshot.display ?? null : study.referenceRange,
+            unit: snapshot ? snapshot.unit ?? '' : result.parameter?.unit ?? '',
+            flag: result.flag ?? null,
+            resultValue: result.resultValue ?? null,
+            isAlert: result.isAlert,
+          });
+        }
       }
     }
 
@@ -184,7 +190,7 @@ export class ReportesPrismaRepository implements ReportesRepository {
         discountPercent: true,
         resultsDeliveredAt: true,
         patient: { select: { firstName: true, lastName: true } },
-        items: { select: { price: true, testResults: { select: { status: true } } } },
+        items: { include: clinicalItemInclude },
         payments: { select: { amount: true, cancelled: true } },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -193,8 +199,9 @@ export class ReportesPrismaRepository implements ReportesRepository {
     return orders.map((order) => {
       let validatedItems = 0;
       for (const item of order.items) {
-        // Un estudio está listo cuando tiene resultados y todos están validados.
-        if (item.testResults.length > 0 && item.testResults.every((result) => result.status === 'validated')) validatedItems++;
+        // El flujo actual captura resultados sin una etapa separada de validación.
+        // Un perfil está completo solo cuando todos sus estudios tienen resultados.
+        if (hasCompleteResults(item)) validatedItems++;
       }
       return {
         id: order.id,

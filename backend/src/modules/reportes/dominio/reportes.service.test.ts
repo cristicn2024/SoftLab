@@ -7,6 +7,7 @@ import {
   ReasonTooLongError,
   ReleaseOrderNotFoundError,
   ReportGenerationError,
+  IncompleteResultsError,
 } from './reportes.errors';
 import { FakeRenderer, FakeRepository, releaseOrder } from './reportes.escenarios';
 import { buildPdfData, parseChannel, parseDeliveryFilter, pendingBalance, ReportesService, summarizeDelivery } from './reportes.service';
@@ -45,6 +46,17 @@ test('liquidar desbloquea automáticamente sin autorización persistente', async
   const result = await service.release(ANA, 7, 'counter', undefined, NOW);
   assert.equal(result.kind, 'released');
   assert.deepEqual(repository.stored(1, 7)?.delivered, NOW);
+});
+
+test('no emite ni congela un PDF con parámetros pendientes aunque la orden esté pagada', async () => {
+  const { repository, renderer, service } = setup({
+    resultsComplete: false,
+    payments: [{ amount: 100, cancelled: false }],
+  });
+  await assert.rejects(service.release(ANA, 7, 'print', undefined, NOW), IncompleteResultsError);
+  assert.equal(renderer.received.length, 0);
+  assert.equal(repository.stored(1, 7)?.qrToken, null);
+  assert.equal(repository.stored(1, 7)?.delivered, null);
 });
 
 test('pago parcial y pago cancelado no liberan', async () => {
@@ -197,7 +209,7 @@ test('verify entrega los datos o nada', async () => {
   assert.equal(await service.verify('nope'), null);
 });
 
-test('la lista de entrega pone primero las órdenes listas y calcula el saldo', async () => {
+test('la lista de entrega conserva las órdenes más nuevas primero sin priorizar su estado y calcula el saldo', async () => {
   const repository = new FakeRepository();
   repository.add(1, releaseOrder(1, { payments: [{ amount: 100, cancelled: false }] }), { totalItems: 2, validatedItems: 1 });
   repository.add(1, releaseOrder(2, { payments: [{ amount: 100, cancelled: false }] }), { totalItems: 1, validatedItems: 1 });
@@ -208,9 +220,9 @@ test('la lista de entrega pone primero las órdenes listas y calcula el saldo', 
   const service = new ReportesService(repository, new FakeRenderer());
 
   const pendientes = await service.listDeliveryOrders(1, 1, undefined, undefined);
-  assert.deepEqual(pendientes.map((orden) => [orden.id, orden.state]), [[2, 'lista'], [3, 'en_proceso'], [1, 'en_proceso']]);
-  assert.equal(pendientes[0].balance, '0.00');
-  assert.equal(pendientes[1].balance, '200.00');
+  assert.deepEqual(pendientes.map((orden) => [orden.id, orden.state]), [[3, 'en_proceso'], [2, 'lista'], [1, 'en_proceso']]);
+  assert.equal(pendientes[0].balance, '200.00');
+  assert.equal(pendientes[1].balance, '0.00');
   assert.equal(pendientes[2].validatedItems, 1);
   assert.equal(pendientes[2].totalItems, 2);
 
@@ -218,7 +230,7 @@ test('la lista de entrega pone primero las órdenes listas y calcula el saldo', 
   assert.deepEqual(entregadas.map((orden) => [orden.id, orden.state]), [[4, 'entregada']]);
 
   const todas = await service.listDeliveryOrders(1, undefined, '', 'todas');
-  assert.deepEqual(todas.map((orden) => orden.id), [2, 6, 3, 1, 4]);
+  assert.deepEqual(todas.map((orden) => orden.id), [6, 4, 3, 2, 1]);
 
   const busqueda = await service.listDeliveryOrders(1, 1, '  orden 3 ', 'todas');
   assert.deepEqual(busqueda.map((orden) => orden.id), [3]);

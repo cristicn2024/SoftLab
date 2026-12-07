@@ -42,7 +42,7 @@ function Resultados({ orden }: { orden: OrdenPorEntregar }) {
   }
   return (
     <span className="en-etiqueta en-proceso">
-      {orden.validados} de {orden.estudios} validados
+       {orden.validados} de {orden.estudios} completos
     </span>
   );
 }

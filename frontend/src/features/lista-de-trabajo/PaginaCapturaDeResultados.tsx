@@ -21,7 +21,7 @@ function claseDeEntrada(bandera: string | null): string {
 }
 
 function textoDeMuestra(orden: OrdenDeLista): string {
-  if (orden.samples.length === 0) return `Muestra · recibida ${horaDe(orden.receivedAt)}`
+  if (orden.samples.length === 0) return 'Sin muestra registrada'
   const primera = orden.samples[0]
   return `${primera.description ?? primera.barcode} · recibida ${horaDe(orden.receivedAt)}`
 }

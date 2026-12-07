@@ -62,7 +62,7 @@ export default function PaginaListaDeTrabajo() {
         </td>
         <td>{unirConComas(nombresDeEstudios(orden))}</td>
         <td>
-          <span className="estado-muestra">{estadoDeMuestra(orden)}</span>
+          <span className="estado-muestra">{orden.samples.length === 0 ? 'Sin registrar' : estadoDeMuestra(orden)}</span>
         </td>
         <td className="mono">{horaDe(orden.receivedAt)}</td>
         <td>
@@ -78,7 +78,7 @@ export default function PaginaListaDeTrabajo() {
     <main className="content">
       <div className="crumb">Resultados / Captura de resultados</div>
       <h1>Lista de trabajo</h1>
-      <p className="subtitle">Muestras recibidas pendientes de capturar · Química clínica · Clínica Central</p>
+      <p className="subtitle">Órdenes pendientes de capturar. Si hay muestras registradas, deben estar recibidas.</p>
 
       <div className="search-panel">
         <label>
@@ -134,7 +134,7 @@ export default function PaginaListaDeTrabajo() {
         </table>
       </div>
 
-      <p className="subtitle">Al guardar un estudio se abre el siguiente de la lista. Los resultados capturados pasan a «Por validar».</p>
+      <p className="subtitle">Con «Guardar y siguiente» se abre la siguiente orden. Al completar todos los parámetros, la orden queda lista en Entrega de resultados.</p>
 
       {estadoDeNavegacion?.aviso && <Aviso mensaje={estadoDeNavegacion.aviso} />}
     </main>

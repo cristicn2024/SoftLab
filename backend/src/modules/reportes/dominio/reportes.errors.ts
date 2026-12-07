@@ -12,6 +12,12 @@ export class CancelledOrderError extends ReglaDeNegocioError {
   }
 }
 
+export class IncompleteResultsError extends ReglaDeNegocioError {
+  constructor() {
+    super('Completa todos los resultados de los estudios y perfiles antes de emitir el informe');
+  }
+}
+
 export class InvalidChannelError extends DatoInvalidoError {
   constructor() {
     super('Canal de entrega no válido');

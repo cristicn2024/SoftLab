@@ -21,9 +21,9 @@ test('selección histórica utiliza fecha de procesamiento, condición y semanas
 });
 
 test('informe conserva todos los parámetros, unidades y referencias capturadas', async () => {
-  const order: any = { id: 1, createdAt: new Date(), tenant: { name: 'QA', subdomain: 'qa' }, patient: { id: 1, firstName: 'A', lastName: 'B', birthDate: new Date('1990-01-01'), gender: 'F' }, items: [{ test: { name: 'Panel', referenceRange: 'RANGO MODIFICADO' }, testResults: [
-    { parameter: { name: 'Sodio', unit: 'UNIDAD MODIFICADA' }, resultValue: '135', flag: 'L', isAlert: true, referenceSnapshot: JSON.stringify({ display: '136 - 145', unit: 'mmol/L' }) },
-    { parameter: { name: 'Observación' }, resultValue: 'Sin hallazgos', flag: '—', isAlert: false, referenceSnapshot: JSON.stringify({ display: 'Texto libre', unit: '' }) },
+  const order: any = { id: 1, createdAt: new Date(), tenant: { name: 'QA', subdomain: 'qa' }, patient: { id: 1, firstName: 'A', lastName: 'B', birthDate: new Date('1990-01-01'), gender: 'F' }, items: [{ testId: 1, test: { id: 1, name: 'Panel', referenceRange: 'RANGO MODIFICADO', parameters: [{ id: 1 }, { id: 2 }] }, testResults: [
+    { parameterId: 1, parameter: { name: 'Sodio', unit: 'UNIDAD MODIFICADA' }, resultValue: '135', flag: 'L', isAlert: true, referenceSnapshot: JSON.stringify({ display: '136 - 145', unit: 'mmol/L' }) },
+    { parameterId: 2, parameter: { name: 'Observación' }, resultValue: 'Sin hallazgos', flag: '—', isAlert: false, referenceSnapshot: JSON.stringify({ display: 'Texto libre', unit: '' }) },
   ] }] };
   const tx = { $queryRaw: async () => [], order: { findFirst: async () => order } };
   const repo = new ReportesPrismaRepository({ $transaction: async (fn: any) => fn(tx) } as never);

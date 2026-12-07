@@ -13,6 +13,7 @@ export interface ReleaseOrder {
   resultsDeliveredAt: Date | null;
   itemPrices: number[];
   payments: { amount: number; cancelled: boolean }[];
+  resultsComplete: boolean;
 }
 
 export interface ReportItem {
@@ -95,7 +96,7 @@ export interface DeliveryOrderRow {
   discountPercent: number;
   itemPrices: number[];
   payments: { amount: number; cancelled: boolean }[];
-  /** Estudios de la orden y cuántos tienen todos sus resultados validados. */
+  /** Conceptos de la orden y cuántos tienen todos sus parámetros capturados. */
   totalItems: number;
   validatedItems: number;
   deliveredAt: Date | null;

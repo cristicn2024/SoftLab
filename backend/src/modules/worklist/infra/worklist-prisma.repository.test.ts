@@ -10,6 +10,20 @@ const ANDREA = { usuarioId: 4, nombre: 'Andrea Ruiz', rol: 'chemist', sucursalId
 const USUARIOS = [{ id: 4, fullName: 'Andrea Ruiz', role: 'chemist', branchId: 2 }];
 const SUCURSALES = [{ id: 2, name: 'Clínica Norte' }, { id: 1, name: 'Clínica Central' }];
 
+test('la lista consulta las órdenes más nuevas primero y desempata por id descendente', async () => {
+  let orderBy: unknown;
+  const repository = new WorklistPrismaRepository({
+    order: {
+      findMany: async (query: { orderBy: unknown }) => {
+        orderBy = query.orderBy;
+        return [];
+      },
+    },
+  } as never);
+  await repository.findReadyOrders(1, 2);
+  assert.deepEqual(orderBy, [{ createdAt: 'desc' }, { id: 'desc' }]);
+});
+
 const CAMBIO: ResultChange = {
   resultId: 501,
   expectedValue: '95',

@@ -4,6 +4,7 @@ import type { Prisma, ReferenceRange, SampleStatus } from '@prisma/client';
 import type { ActorAuditoria } from '../../auditoria/dominio/auditoria.types';
 import { registrarAuditoria } from '../../auditoria/infra/registrar-auditoria';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { clinicalItemInclude, studiesForItem } from '../../../comun/estudios-orden';
 import { ResultAlreadyCapturedError, ResultChangedError, ResultLockedError, ResultNotFoundError } from '../dominio/worklist.errors';
 import type { WorklistRepository } from '../dominio/worklist.repository';
 import type {
@@ -26,18 +27,23 @@ function actorDe(actor: ActorAuditoria | undefined, userId: number | null): Acto
 
 const READY_SAMPLE_STATUSES: SampleStatus[] = ['received'];
 
+// Recepción todavía no registra muestras. Sin muestras se permite la captura;
+// si hay rastreo, se sigue exigiendo una muestra recibida.
+const READY_ORDER_WHERE = {
+  status: { not: 'cancelled' },
+  resultsDeliveredAt: null,
+  orderReports: { none: {} },
+  OR: [
+    { samples: { none: {} } },
+    { samples: { some: { status: { in: READY_SAMPLE_STATUSES } } } },
+  ],
+} satisfies Prisma.OrderWhereInput;
+
 const ORDER_INCLUDE = {
   patient: true,
   samples: { where: { status: { in: READY_SAMPLE_STATUSES } } },
   items: {
-    include: {
-      test: {
-        include: {
-          parameters: { include: { ranges: true }, orderBy: { sortOrder: 'asc' } },
-        },
-      },
-      testResults: true,
-    },
+    include: clinicalItemInclude,
   },
 } satisfies Prisma.OrderInclude;
 
@@ -84,51 +90,49 @@ function toOrderRecord(row: OrderRow): OrderRecord {
 
   const items: ItemRecord[] = [];
   for (const item of row.items) {
-    if (!item.test) {
-      continue;
-    }
-
-    const parameters: ParameterRecord[] = [];
-    for (const parameter of item.test.parameters) {
-      const ranges: RangeRecord[] = [];
-      for (const range of parameter.ranges) {
-        ranges.push(toRangeRecord(range));
-      }
-      parameters.push({
-        id: parameter.id,
-        name: parameter.name,
-        unit: parameter.unit,
-        qualitativeExpected: parameter.qualitativeExpected,
-        previousValue: parameter.previousValue,
-        previousDate: parameter.previousDate,
-        ranges,
-      });
-    }
-
-    const capturedParameterIds: number[] = [];
-    const results: CapturedRecord[] = [];
-    for (const result of item.testResults) {
-      if (result.parameterId !== null) {
-        capturedParameterIds.push(result.parameterId);
-        results.push({
-          id: result.id,
-          parameterId: result.parameterId,
-          value: result.resultValue ?? null,
-          flag: result.flag ?? null,
-          referenceSnapshot: result.referenceSnapshot ?? null,
-          createdAt: result.createdAt,
+    for (const study of studiesForItem(item)) {
+      const parameters: ParameterRecord[] = [];
+      for (const parameter of study.parameters) {
+        const ranges: RangeRecord[] = [];
+        for (const range of parameter.ranges) {
+          ranges.push(toRangeRecord(range));
+        }
+        parameters.push({
+          id: parameter.id,
+          name: parameter.name,
+          unit: parameter.unit,
+          qualitativeExpected: parameter.qualitativeExpected,
+          previousValue: parameter.previousValue,
+          previousDate: parameter.previousDate,
+          ranges,
         });
       }
-    }
 
-    items.push({
-      id: item.id,
-      testName: item.test.name,
-      externalLab: item.test.externalLab,
-      parameters,
-      capturedParameterIds,
-      results,
-    });
+      const capturedParameterIds: number[] = [];
+      const results: CapturedRecord[] = [];
+      for (const result of item.testResults) {
+        if (result.parameterId !== null && study.parameters.some((p) => p.id === result.parameterId)) {
+          capturedParameterIds.push(result.parameterId);
+          results.push({
+            id: result.id,
+            parameterId: result.parameterId,
+            value: result.resultValue ?? null,
+            flag: result.flag ?? null,
+            referenceSnapshot: result.referenceSnapshot ?? null,
+            createdAt: result.createdAt,
+          });
+        }
+      }
+
+      items.push({
+        id: item.id,
+        testName: study.name,
+        externalLab: study.externalLab,
+        parameters,
+        capturedParameterIds,
+        results,
+      });
+    }
   }
 
   return {
@@ -157,8 +161,8 @@ export class WorklistPrismaRepository implements WorklistRepository {
 
   async findReadyOrders(tenantId: number, branchId?: number): Promise<OrderRecord[]> {
     const rows = await this.prisma.order.findMany({
-      where: { tenantId, branchId, samples: { some: { status: { in: READY_SAMPLE_STATUSES } } } },
-      orderBy: { createdAt: 'asc' },
+      where: { tenantId, branchId, ...READY_ORDER_WHERE },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: ORDER_INCLUDE,
     });
 
@@ -171,7 +175,7 @@ export class WorklistPrismaRepository implements WorklistRepository {
 
   async findReadyOrder(tenantId: number, orderId: number): Promise<OrderRecord | null> {
     const row = await this.prisma.order.findFirst({
-      where: { id: orderId, tenantId, samples: { some: { status: { in: READY_SAMPLE_STATUSES } } } },
+      where: { id: orderId, tenantId, ...READY_ORDER_WHERE },
       include: ORDER_INCLUDE,
     });
 

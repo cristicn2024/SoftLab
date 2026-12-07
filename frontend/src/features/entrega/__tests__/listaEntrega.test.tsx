@@ -38,7 +38,7 @@ describe('Entrega de resultados · lista de órdenes', () => {
     expect(filas[1]).toHaveTextContent('Listos (2/2)')
     expect(filas[1]).toHaveTextContent('Pagada')
     expect(filas[1]).toHaveTextContent('Pendiente')
-    expect(filas[2]).toHaveTextContent('1 de 3 validados')
+    expect(filas[2]).toHaveTextContent('1 de 3 completos')
     expect(filas[2]).toHaveTextContent('Saldo $150.00')
     expect(filas[2]).toHaveTextContent('Saldo $150.00')
     expect(screen.getByRole('button', { name: 'Por entregar' })).toHaveAttribute('aria-pressed', 'true')

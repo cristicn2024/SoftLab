@@ -36,7 +36,7 @@ export function formatoPesos(pesos: number): string {
   return '$' + pesos.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-// Órdenes de la sucursal activa para la pantalla de entrega; las listas para entregar vienen primero.
+// Órdenes de la sucursal activa para la pantalla de entrega; las más nuevas vienen primero.
 export async function listarOrdenesPorEntregar(busqueda: string, filtro: FiltroEntrega): Promise<OrdenPorEntregar[]> {
   const respuesta = await api.get<OrdenPorEntregarApi[]>('/reports/orders', { params: { q: busqueda, estado: filtro } })
   return respuesta.data.map((orden) => ({

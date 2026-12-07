@@ -5,6 +5,7 @@ import {
   ReasonTooLongError,
   ReleaseOrderNotFoundError,
   ReportGenerationError,
+  IncompleteResultsError,
 } from './reportes.errors';
 import type { PdfRenderer, ReleaseUnit, ReportesRepository } from './reportes.repository';
 import type {
@@ -51,7 +52,6 @@ export function pendingBalance(order: ReleaseOrder): number {
 }
 
 const FILTERS: string[] = ['pendientes', 'entregadas', 'todas'];
-const STATE_ORDER: Record<DeliveryState, number> = { lista: 0, en_proceso: 1, entregada: 2 };
 
 export function parseDeliveryFilter(raw: unknown): DeliveryFilter {
   if (typeof raw === 'string' && FILTERS.includes(raw)) return raw as DeliveryFilter;
@@ -66,6 +66,7 @@ export function summarizeDelivery(row: DeliveryOrderRow): DeliveryOrderSummary {
     resultsDeliveredAt: row.deliveredAt,
     itemPrices: row.itemPrices,
     payments: row.payments,
+    resultsComplete: row.totalItems > 0 && row.validatedItems === row.totalItems,
   });
   let state: DeliveryState = 'en_proceso';
   if (row.deliveredAt !== null) state = 'entregada';
@@ -163,13 +164,14 @@ export class ReportesService {
 
       let buffer = await unit.findIssuedPdf();
       if (!buffer) {
-      const reportOrder = await unit.findReportOrder();
-      if (!reportOrder) throw new Error('Orden no encontrada');
-      const template = await unit.findDefaultTemplate();
-      if (!template) throw new Error('Configura una plantilla predeterminada para emitir informes');
-      const qrToken = await unit.getOrCreateQrToken(template.id);
-      buffer = await renderer.render(buildPdfData(reportOrder, template, qrToken, now));
-      await unit.saveIssuedPdf(buffer);
+        if (!order.resultsComplete) throw new IncompleteResultsError();
+        const reportOrder = await unit.findReportOrder();
+        if (!reportOrder) throw new Error('Orden no encontrada');
+        const template = await unit.findDefaultTemplate();
+        if (!template) throw new Error('Configura una plantilla predeterminada para emitir informes');
+        const qrToken = await unit.getOrCreateQrToken(template.id);
+        buffer = await renderer.render(buildPdfData(reportOrder, template, qrToken, now));
+        await unit.saveIssuedPdf(buffer);
       }
 
       if (balance > 0) {
@@ -195,7 +197,7 @@ export class ReportesService {
 
   /**
    * Lista de la pantalla de entrega: órdenes de la sucursal activa con avance de resultados y saldo.
-   * Las listas para entregar van primero; dentro de cada grupo, las más recientes.
+   * Las órdenes más recientes van primero, independientemente de su estado.
    */
   async listDeliveryOrders(
     tenantId: number,
@@ -209,9 +211,8 @@ export class ReportesService {
     if (filter === 'pendientes') delivered = false;
     if (filter === 'entregadas') delivered = true;
     const rows = await this.repository.listDeliveryOrders(tenantId, branchId, search, delivered, 50);
-    const summaries = rows.map(summarizeDelivery);
-    // sort es estable: conserva el orden por fecha que trae el repositorio dentro de cada estado.
-    return summaries.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]);
+    // El repositorio ya ordena por fecha e id descendentes.
+    return rows.map(summarizeDelivery);
   }
 
   verify(token: string): Promise<VerifiedReport | null> {

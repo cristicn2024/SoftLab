@@ -41,6 +41,7 @@ export function releaseOrder(id: number, overrides: Partial<ReleaseOrder> = {}):
     resultsDeliveredAt: null,
     itemPrices: [100],
     payments: [],
+    resultsComplete: true,
     ...overrides,
   };
 }

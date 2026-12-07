@@ -13,7 +13,7 @@ function orden(overrides: Partial<OrdenDeLista>): OrdenDeLista {
     folio: 'SL-000010',
     receivedAt: '2026-01-15T09:30:00.000Z',
     capturedCount: 0,
-    samples: [],
+    samples: [{ id: 1, barcode: 'QA-1', description: 'Sangre', equipment: null, capturedByName: null }],
     patient: {
       id: 1,
       fullName: 'Ana Ruiz',
@@ -115,6 +115,14 @@ describe('Pantalla de lista de trabajo (frontend)', () => {
 
     expect(screen.getByText('Luis Soto')).toBeInTheDocument();
     expect(screen.queryByText('Ana Ruiz')).not.toBeInTheDocument();
+  });
+
+  it('permite abrir una orden nueva sin afirmar que ya recibió una muestra', async () => {
+    vi.mocked(obtenerLista).mockResolvedValue(lista([orden({ samples: [], receivedAt: null })]));
+    renderPage();
+    expect(await screen.findByText('Sin registrar')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Capturar SL-000010' })).toBeInTheDocument();
+    expect(screen.queryByText('Recibido')).not.toBeInTheDocument();
   });
 
   it('muestra el estado vacío cuando no hay órdenes por capturar', async () => {
